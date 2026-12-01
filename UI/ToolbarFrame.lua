@@ -499,9 +499,28 @@ function ToolbarController.CountText(entry, n, byReagents)
 end
 
 -- Uses left of a bag item (nil: unknown), and true when they come from the reagents it takes.
+-- While the game has not the item's data (it forgets it now and then) it counts an item with 5 charges as 1: the
+-- uses seen last stay as long as the number of items is the same (2026-12-01, user video: the 5 went off and on).
+local usesSeen = {}
+function ToolbarController.KeptUses(entry, n)
+    local plain = ns.GetSafeItemCount(entry.id)
+    local seen = usesSeen[entry.id]
+    if ToolbarController.ItemDataReady(entry) then
+        if not seen then
+            seen = {}
+            usesSeen[entry.id] = seen
+        end
+        seen.plain, seen.n = plain, n
+        return n
+    end
+    if seen and plain and plain > 0 and seen.plain == plain and seen.n and n < seen.n then return seen.n end
+    return n
+end
+
 function ToolbarController.ItemUses(entry)
     local n = ns.GetSafeItemCount(entry.id, true)
     if not n then return nil, false end
+    n = ToolbarController.KeptUses(entry, n)
     if n > 0 then
         local casts, takesReagents = ns.ItemReagentCasts(entry.id)
         if casts then return casts, true end
