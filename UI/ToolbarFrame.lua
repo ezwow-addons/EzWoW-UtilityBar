@@ -96,7 +96,11 @@ end
 function ToolbarController.GetCooldownInfo(entry)
     local start, duration, enabled
     if entry.type == "item" then
-        if C_Item and type(C_Item.GetItemCooldown) == "function" then
+        if entry.inventorySlot and type(GetInventoryItemCooldown) == "function" then
+            local ok, a, b, c = pcall(GetInventoryItemCooldown, "player", entry.inventorySlot)
+            if ok then start, duration, enabled = a, b, c end
+        end
+        if not ns.IsSecret(start) and start == nil and C_Item and type(C_Item.GetItemCooldown) == "function" then
             local ok, a, b, c = pcall(C_Item.GetItemCooldown, entry.id)
             if ok then
                 if type(a) == "table" then
@@ -106,7 +110,7 @@ function ToolbarController.GetCooldownInfo(entry)
                 end
             end
         end
-        if start == nil and type(GetItemCooldown) == "function" then
+        if not ns.IsSecret(start) and start == nil and type(GetItemCooldown) == "function" then
             local ok, a, b, c = pcall(GetItemCooldown, entry.id)
             if ok then start, duration, enabled = a, b, c end
         end
@@ -121,7 +125,7 @@ function ToolbarController.GetCooldownInfo(entry)
                 end
             end
         end
-        if start == nil and type(GetSpellCooldown) == "function" then
+        if not ns.IsSecret(start) and start == nil and type(GetSpellCooldown) == "function" then
             local ok, a, b, c = pcall(GetSpellCooldown, entry.id)
             if ok then start, duration, enabled = a, b, c end
         end
@@ -130,6 +134,7 @@ function ToolbarController.GetCooldownInfo(entry)
     if ns.IsSecret(start) or ns.IsSecret(duration) then
         return start, duration, enabled, true
     end
+    if not ns.IsSecret(enabled) and (enabled == false or enabled == 0) then return 0, 0, enabled, false end
     return tonumber(start) or 0, tonumber(duration) or 0, enabled, false
 end
 
@@ -457,9 +462,13 @@ end
 function ToolbarController.ShowEntryTooltip(b)
     local entry = b.entry
     if not entry then return end
+    local equippedItem = entry.type == "item" and entry.inventorySlot
     local tipAddon = _G.EzWoW_Tooltip
     if type(tipAddon) == "table" and type(tipAddon.ShowNextWithoutDelay) == "function" then
         pcall(tipAddon.ShowNextWithoutDelay, b)
+    end
+    if type(tipAddon) == "table" and type(tipAddon.BeginUtilityBarItemHover) == "function" then
+        pcall(tipAddon.BeginUtilityBarItemHover, equippedItem and b or nil)
     end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
     if entry.type == "item" then
@@ -472,6 +481,9 @@ function ToolbarController.ShowEntryTooltip(b)
         GameTooltip:SetSpellByID(entry.id)
     end
     GameTooltip:Show()
+    if equippedItem and type(tipAddon) == "table" and type(tipAddon.RefreshCursorPlacement) == "function" then
+        pcall(tipAddon.RefreshCursorPlacement, GameTooltip, b)
+    end
 end
 
 -- The number on an item icon, as on the game's action bar: every use left (an item with 5 charges says 5),
