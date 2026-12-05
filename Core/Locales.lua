@@ -1,11 +1,9 @@
 --===========================================================================
 -- EzWoW - Utility Bar
--- Core/Locales.lua : 8-Language Localization Registry (Auto + enUS Fallback)
+-- Core/Locales.lua : texts in 8 languages (auto = the client's language, enUS fallback)
 --===========================================================================
 local _, ns = ...
-local LocaleRegistry = ns.LocaleRegistry or {}
-ns.LocaleRegistry = LocaleRegistry
-local type, pairs, ipairs, tonumber, tostring, select, pcall = type, pairs, ipairs, tonumber, tostring, select, pcall
+local type, ipairs = type, ipairs
 
 ns.LANGUAGE_OPTIONS = {
     { "auto", "Auto" },
@@ -48,6 +46,7 @@ local GROUP_NAMES = {
         forms       = "변신·태세",
         classskill  = "직업 스킬",
         reagent     = "직업 재료·탄약",
+        memo        = "메모",
     },
     enUS = {
         potion      = "Potions & Stones",
@@ -65,6 +64,7 @@ local GROUP_NAMES = {
         forms       = "Forms & Stances",
         classskill  = "Class Skills",
         reagent     = "Reagents & Ammo",
+        memo        = "Memos",
     },
     deDE = {
         potion      = "Tränke & Steine",
@@ -82,6 +82,7 @@ local GROUP_NAMES = {
         forms       = "Gestalten & Haltungen",
         classskill  = "Klassenfähigkeiten",
         reagent     = "Reagenzien & Munition",
+        memo        = "Notizen",
     },
     frFR = {
         potion      = "Potions & Pierres",
@@ -99,6 +100,7 @@ local GROUP_NAMES = {
         forms       = "Formes & Postures",
         classskill  = "Compétences de classe",
         reagent     = "Composants & Munitions",
+        memo        = "Notes",
     },
     esES = {
         potion      = "Pociones y piedras",
@@ -116,10 +118,11 @@ local GROUP_NAMES = {
         forms       = "Formas y actitudes",
         classskill  = "Habilidades de clase",
         reagent     = "Componentes y munición",
+        memo        = "Notas",
     },
     ruRU = {
         potion      = "Зелья и камни",
-        trinket     = "Эquipировка",
+        trinket     = "Экипировка",
         elixir      = "Эликсиры, настои и свитки",
         weaponbuff  = "Усиления оружия",
         food        = "Еда и напитки",
@@ -133,6 +136,7 @@ local GROUP_NAMES = {
         forms       = "Облики и стойки",
         classskill  = "Умения класса",
         reagent     = "Реагенты и снаряды",
+        memo        = "Заметки",
     },
     zhCN = {
         potion      = "药水与治疗石",
@@ -150,6 +154,7 @@ local GROUP_NAMES = {
         forms       = "形态与姿态",
         classskill  = "职业技能",
         reagent     = "施法材料与弹药",
+        memo        = "备忘",
     },
     zhTW = {
         potion      = "藥水與治療石",
@@ -167,9 +172,9 @@ local GROUP_NAMES = {
         forms       = "形態與姿態",
         classskill  = "職業技能",
         reagent     = "施法材料與彈藥",
+        memo        = "備忘",
     },
 }
-GROUP_NAMES.ruRU.trinket = "Экипировка"
 
 local UI_STRINGS = {
     koKR = {
@@ -215,6 +220,19 @@ local UI_STRINGS = {
         panelHint    = "게임 화면의 톱니바퀴 버튼이나 /ezub, /eub 명령어로도 열 수 있습니다.",
         helpMove     = "이동: 마우스 왼쪽 드래그 (잠겨 있으면 Ctrl + 드래그)",
         helpReorder  = "분류 순서 변경: 잠금 해제 후 분류 헤더 위·아래 드래그",
+        memoNew      = "새 메모",
+        memoTitle    = "메모 %d",
+        memoEmpty    = "(빈 메모)",
+        memoClickEdit = "클릭: 편집",
+        memoAddTip   = "새 메모를 만듭니다",
+        memoHint     = "Shift+클릭: 아이템·퀘스트 링크 넣기  ·  링크를 Shift+클릭: 채팅창으로",
+        memoDelete   = "삭제",
+        memoDeleteAsk = "이 메모를 지울까요?",
+        memoClose    = "닫기",
+        memoChatClosed = "채팅창을 연 뒤 링크를 Shift+클릭하세요.",
+        memoFull     = "메모가 가득 차서 링크를 넣지 못했습니다.",
+        memoPlaceholder = "여기를 눌러 쓰세요.",
+        memoRenameTip = "클릭: 메모 이름 바꾸기",
     },
     enUS = {
         subtitle     = "Settings · Drag title to move",
@@ -259,6 +277,19 @@ local UI_STRINGS = {
         panelHint    = "You can also open it with the gear button or /ezub, /eub.",
         helpMove     = "Move: left-drag (Ctrl + drag while locked)",
         helpReorder  = "Reorder categories: drag category headers while unlocked",
+        memoNew      = "New memo",
+        memoTitle    = "Memo %d",
+        memoEmpty    = "(empty)",
+        memoClickEdit = "Click: edit",
+        memoAddTip   = "Make a new memo",
+        memoHint     = "Shift+click an item or quest to add its link  ·  Shift+click a link: to chat",
+        memoDelete   = "Delete",
+        memoDeleteAsk = "Delete this memo?",
+        memoClose    = "Close",
+        memoChatClosed = "Open the chat box, then Shift+click the link.",
+        memoFull     = "The memo is full; the link was not added.",
+        memoPlaceholder = "Click here to write.",
+        memoRenameTip = "Click: rename the memo",
     },
     deDE = {
         subtitle     = "Einstellungen · Titel zum Verschieben ziehen",
@@ -302,6 +333,19 @@ local UI_STRINGS = {
         panelHint    = "Auch über das Zahnrad oder /ezub, /eub erreichbar.",
         helpMove     = "Verschieben: linke Maustaste ziehen (gesperrt: Strg + ziehen)",
         helpReorder  = "Kategorien sortieren: im entsperrten Zustand ziehen",
+        memoNew      = "Neue Notiz",
+        memoTitle    = "Notiz %d",
+        memoEmpty    = "(leer)",
+        memoClickEdit = "Klick: bearbeiten",
+        memoAddTip   = "Neue Notiz anlegen",
+        memoHint     = "Umschalt+Klick auf Gegenstand/Quest: Link einfügen  ·  Umschalt+Klick auf Link: in den Chat",
+        memoDelete   = "Löschen",
+        memoDeleteAsk = "Diese Notiz löschen?",
+        memoClose    = "Schließen",
+        memoChatClosed = "Öffne das Chatfenster und klicke den Link mit Umschalt an.",
+        memoFull     = "Die Notiz ist voll; der Link wurde nicht eingefügt.",
+        memoPlaceholder = "Hier klicken zum Schreiben.",
+        memoRenameTip = "Klick: Notiz umbenennen",
     },
     frFR = {
         subtitle     = "Options · Glisser le titre pour déplacer",
@@ -345,6 +389,19 @@ local UI_STRINGS = {
         panelHint    = "Accessible aussi via l'engrenage ou /ezub, /eub.",
         helpMove     = "Déplacer : clic gauche glissé (verrouillée : Ctrl + glisser)",
         helpReorder  = "Réorganiser : glisser les en-têtes une fois déverrouillée",
+        memoNew      = "Nouvelle note",
+        memoTitle    = "Note %d",
+        memoEmpty    = "(vide)",
+        memoClickEdit = "Clic : modifier",
+        memoAddTip   = "Créer une note",
+        memoHint     = "Maj+clic sur un objet ou une quête : ajouter le lien  ·  Maj+clic sur un lien : vers le chat",
+        memoDelete   = "Supprimer",
+        memoDeleteAsk = "Supprimer cette note ?",
+        memoClose    = "Fermer",
+        memoChatClosed = "Ouvrez la saisie du chat, puis Maj+clic sur le lien.",
+        memoFull     = "La note est pleine ; le lien n'a pas été ajouté.",
+        memoPlaceholder = "Cliquez ici pour écrire.",
+        memoRenameTip = "Clic : renommer la note",
     },
     esES = {
         subtitle     = "Opciones · Arrastra el título para mover",
@@ -388,6 +445,19 @@ local UI_STRINGS = {
         panelHint    = "También puedes abrirla con el engranaje o /ezub, /eub.",
         helpMove     = "Mover: arrastrar con botón izquierdo (bloqueada: Ctrl + arrastrar)",
         helpReorder  = "Reordenar: arrastrar encabezados con la barra desbloqueada",
+        memoNew      = "Nueva nota",
+        memoTitle    = "Nota %d",
+        memoEmpty    = "(vacía)",
+        memoClickEdit = "Clic: editar",
+        memoAddTip   = "Crear una nota",
+        memoHint     = "Mayús+clic en un objeto o misión: añadir enlace  ·  Mayús+clic en un enlace: al chat",
+        memoDelete   = "Borrar",
+        memoDeleteAsk = "¿Borrar esta nota?",
+        memoClose    = "Cerrar",
+        memoChatClosed = "Abre la caja de chat y luego Mayús+clic en el enlace.",
+        memoFull     = "La nota está llena; no se añadió el enlace.",
+        memoPlaceholder = "Haz clic aquí para escribir.",
+        memoRenameTip = "Clic: renombrar la nota",
     },
     ruRU = {
         subtitle     = "Настройки · Перетащите заголовок",
@@ -431,6 +501,19 @@ local UI_STRINGS = {
         panelHint    = "Также можно открыть кнопкой-шестерёнкой или командой /ezub, /eub.",
         helpMove     = "Перемещение: левая кнопка (при блокировке Ctrl + перетаскивание)",
         helpReorder  = "Порядок категорий: перетащите заголовок (панель разблокирована)",
+        memoNew      = "Новая заметка",
+        memoTitle    = "Заметка %d",
+        memoEmpty    = "(пусто)",
+        memoClickEdit = "Щелчок: изменить",
+        memoAddTip   = "Создать заметку",
+        memoHint     = "Shift+щелчок по предмету или заданию: вставить ссылку  ·  Shift+щелчок по ссылке: в чат",
+        memoDelete   = "Удалить",
+        memoDeleteAsk = "Удалить эту заметку?",
+        memoClose    = "Закрыть",
+        memoChatClosed = "Откройте строку чата и нажмите Shift+щелчок по ссылке.",
+        memoFull     = "Заметка заполнена; ссылка не добавлена.",
+        memoPlaceholder = "Щелкните здесь, чтобы писать.",
+        memoRenameTip = "Щелчок: переименовать заметку",
     },
     zhCN = {
         subtitle     = "设置 · 拖动标题移动",
@@ -474,6 +557,19 @@ local UI_STRINGS = {
         panelHint    = "也可以通过齿轮按钮或 /ezub, /eub 打开。",
         helpMove     = "移动：鼠标左键拖动（锁定时 Ctrl + 拖动）",
         helpReorder  = "调整分类顺序：解锁状态下上下拖动分类标题",
+        memoNew      = "新建备忘",
+        memoTitle    = "备忘 %d",
+        memoEmpty    = "（空）",
+        memoClickEdit = "点击：编辑",
+        memoAddTip   = "新建一条备忘",
+        memoHint     = "Shift+点击物品或任务：插入链接  ·  Shift+点击链接：发到聊天框",
+        memoDelete   = "删除",
+        memoDeleteAsk = "删除这条备忘？",
+        memoClose    = "关闭",
+        memoChatClosed = "请先打开聊天输入框，再 Shift+点击链接。",
+        memoFull     = "备忘已满，链接未插入。",
+        memoPlaceholder = "点击此处输入。",
+        memoRenameTip = "点击：重命名备忘",
     },
     zhTW = {
         subtitle     = "設定 · 拖動標題移動",
@@ -517,6 +613,19 @@ local UI_STRINGS = {
         panelHint    = "也可以透過齒輪按鈕或 /ezub, /eub 開啟。",
         helpMove     = "移動：滑鼠左鍵拖曳（鎖定時 Ctrl + 拖曳）",
         helpReorder  = "調整分類順序：解鎖狀態下上下拖曳分類標題",
+        memoNew      = "新增備忘",
+        memoTitle    = "備忘 %d",
+        memoEmpty    = "（空）",
+        memoClickEdit = "點擊：編輯",
+        memoAddTip   = "新增一條備忘",
+        memoHint     = "Shift+點擊物品或任務：插入連結  ·  Shift+點擊連結：發到聊天框",
+        memoDelete   = "刪除",
+        memoDeleteAsk = "刪除這條備忘？",
+        memoClose    = "關閉",
+        memoChatClosed = "請先開啟聊天輸入框，再 Shift+點擊連結。",
+        memoFull     = "備忘已滿，連結未插入。",
+        memoPlaceholder = "點擊此處輸入。",
+        memoRenameTip = "點擊：重新命名備忘",
     },
 }
 
@@ -559,3 +668,6 @@ UI_STRINGS.esES["resetPos"] = "Restablecer posición de la barra"
 UI_STRINGS.ruRU["resetPos"] = "Сбросить положение панели"
 UI_STRINGS.zhCN["resetPos"] = "重置工具栏位置"
 UI_STRINGS.zhTW["resetPos"] = "重置工具列位置"
+
+-- (read by the settings window's checks and the tests: every language has every text)
+ns.UI_STRINGS, ns.GROUP_NAMES = UI_STRINGS, GROUP_NAMES

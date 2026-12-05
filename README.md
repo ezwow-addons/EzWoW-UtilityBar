@@ -41,7 +41,7 @@ WoW Forever (`Interface: 16001`) · `/ezub`
 | ④ | 접힌 분류 | `>` 표시와 개수만 보입니다. 다시 누르면 펼쳐집니다. |
 | ⑤ | 크기 조절 · 재고 경고 | 잠금 해제 상태에서 오른쪽 아래 모서리를 끌어 너비·높이를 직접 바꿉니다. 아이콘의 숫자는 기본 단축바처럼 남은 사용 횟수입니다(충전 아이템은 남은 충전 수, 재료가 필요한 아이템·직업 스킬은 재료로 쓸 수 있는 횟수). 수량이 얼마 남지 않은 소모품·직업 재료·탄약은 숫자가 **빨간색**으로 바뀝니다. |
 
-#### 자동 분류 (15개)
+#### 분류 (16개)
 
 | 분류 | 들어가는 것 |
 |---|---|
@@ -58,13 +58,23 @@ WoW Forever (`Interface: 16001`) · `/ezub`
 | 상자·기타 | 상자 등 그 밖의 사용 아이템 |
 | 전문기술 | 배운 전문기술 창·기술 |
 | 변신·태세 | 드루이드 변신(바다표범 변신 포함), 전사 태세, 성기사 오라(저항의 오라 포함) 등 |
-| 직업 스킬 | 부활, 순간이동/차원문, 축복, 추적, 소환수 관리, 창조 등 보조 주문 |
-| 직업 재료·탄약 | 주문 재료, 화살·탄환 |
+| 직업 스킬 | 부활, 순간이동/차원문, 축복·버프, 추적, 소환수 관리·악마 소환, 주술사 토템, 창조 등 보조 주문 |
+| 직업 재료·탄약 | 주문 재료(재료 가방 포함), 토템, 화살·탄환 |
+| 메모 | 직접 쓰는 메모(아래 참고) |
 
-- **전투 중 동작**: 전투 중에는 단축바 구성을 바꿀 수 없는 게임 규칙 때문에 목록은 그대로 두고, 수량만 실시간으로 갱신합니다. 전투 중 다 쓴 아이템은 반투명하게 표시했다가 전투가 끝나면 정리합니다. 단축바를 옮기거나 크기를 바꾸는 중에 전투가 시작되면 그 자리에서 멈추고 위치를 저장합니다.
+- **전투 중 동작**: 전투 중에는 단축바 구성을 바꿀 수 없는 게임 규칙 때문에 목록은 그대로 두고, 수량·재사용 대기·흐림 표시는 실시간으로 갱신합니다. 분류 헤더를 눌러 접고 펼치는 것은 전투 중에도 됩니다. 전투 중 다 쓴 아이템은 반투명하게 표시했다가 전투가 끝나면 정리합니다. 단축바를 옮기거나 크기를 바꾸는 중에 전투가 시작되면 그 자리에서 멈추고 위치를 저장합니다.
+- 단추는 아이템·주문마다 정해져 있어, 가방이 바뀌어도 게임패드나 `/click` 매크로가 다른 아이템을 누르지 않습니다.
 - 제조법 아이템은 단축바에 넣지 않습니다.
 - **최고 등급만 표시**를 켜면 생명력 물약, 마나 물약, 일반 음식, 음료, 버프 음식, 붕대마다 **내 레벨에서 쓸 수 있는 가장 좋은 것 1개**만 남깁니다.
 - **키 누를 때 시전**: 단축바 단추는 게임의 “키를 누를 때 시전” 설정을 그대로 따릅니다(전투 중에 바꾸면 전투가 끝난 뒤 적용).
+
+#### 메모
+
+- **메모** 분류의 **+** 단추로 메모를 만듭니다. 메모마다 단추가 하나씩 생기고(첫 아이템 링크의 아이콘, 없으면 쪽지 아이콘), 마우스를 올리면 내용이, 누르면 메모 창이 열립니다.
+- 메모 창이 열려 있을 때 가방·채팅의 아이템이나 퀘스트 목록·퀘스트 추적의 퀘스트를 **Shift+클릭**하면 메모의 커서 자리에 링크가 들어갑니다. 채팅 입력창이 열려 있으면 링크는 채팅창으로 갑니다. 파티 찾기 글쓰기 칸과 함께 열려 있으면 지금 쓰고 있거나 마지막에 쓰던 칸이 받습니다.
+- 메모 안의 링크에 마우스를 올리면 툴팁이 나오고, Shift+클릭하면 열린 채팅 입력창에 넣습니다.
+- 메모 창 위의 **제목**을 누르면 메모 이름을 바꿀 수 있습니다(Enter로 저장, Esc로 취소, 비우면 "메모 N"). 이름은 단추 툴팁 맨 위에 나옵니다.
+- 내용도 이름도 없는 메모는 창을 닫을 때 지워집니다. 메모는 계정의 모든 캐릭터가 함께 씁니다.
 
 #### 애완동물 자동 소환 (기본 꺼짐)
 
@@ -77,7 +87,7 @@ WoW Forever (`Interface: 16001`) · `/ezub`
 
 | 번호 | 항목 | 설명 | 기본값 |
 |---|---|---|---|
-| ① | 표시할 분류 | 위 15개 분류를 하나씩 켜고 끕니다. | 모두 켬 |
+| ① | 표시할 분류 | 위 16개 분류(메모 포함)를 하나씩 켜고 끕니다. | 모두 켬 |
 | ② | 분류 헤더 없이 모든 아이콘을 한곳에 합쳐서 표시 | 통합 모드. 헤더 없이 아이콘만 이어서 보여 줍니다. | 끔 |
 | ② | 음식·물약·붕대는 최고 등급만 표시 | 종류별 최고 등급 1개만 남깁니다. | 끔 |
 | ② | 위로 펼치기 | 단축바를 화면 아래쪽에 둘 때 위로 자라게 합니다. | 끔 |
@@ -88,7 +98,7 @@ WoW Forever (`Interface: 16001`) · `/ezub`
 | ③ | 아이콘 크기 | 24~64 (2 단위) | 36 |
 | ③ | 한 줄 개수 | 4~16 | 8 |
 | ③ | 불투명도 | 30~100% (10% 단위) | 100% |
-| ③ | 마우스 올릴 때만 표시 | 평소에는 숨기고 마우스를 올리면 나타납니다. | 끔 |
+| ③ | 마우스 올릴 때만 표시 | 평소에는 숨기고 마우스를 올리면 나타납니다. 숨어 있는 동안에는 클릭을 받지 않고, 전투 중에는 계속 보입니다. | 끔 |
 | ④ | 단축바 잠금 / 숨김 | 잠그면 배경이 투명해지고, Ctrl을 누르지 않으면 움직이지 않습니다. 숨김은 단축바 전체를 감춥니다. | 잠금 해제 · 표시 |
 | ④ | 전체 펼치기 / 전체 접기 / 새로고침 | 모든 분류를 펼치거나 접고, 가방·장비·주문을 다시 읽습니다. | - |
 | ④ | 숨긴 아이콘 복원 (n) | 괄호 안 숫자만큼 숨긴 아이콘을 모두 되돌립니다. | - |
@@ -105,11 +115,12 @@ WoW Forever (`Interface: 16001`) · `/ezub`
 | `/ezub lock` | 단축바 잠금/해제 |
 | `/ezub show` / `/ezub hide` | 단축바 표시 / 숨기기 |
 | `/ezub refresh` | 가방·장비·주문 다시 읽기 |
+| `/ezub memo` | 새 메모 쓰기 |
 | `/ezub lang <auto\|ko\|en\|de\|fr\|es\|ru\|cn\|tw>` | 표시 언어 변경 |
 
 ### 저장 데이터
 
-- `EzWoW_UtilityBarDB` (계정 공통): 분류 표시·순서·접힘, 숨긴 아이콘, 위치·크기, 언어 등.
+- `EzWoW_UtilityBarDB` (계정 공통): 분류 표시·순서·접힘, 숨긴 아이콘, 위치·크기, 언어, 메모 등.
 
 ### 알아두면 좋은 점
 
@@ -161,7 +172,7 @@ Utility Bar **collects usable bag items, equipped on-use gear, professions, form
 | ④ | Collapsed category | Shows `>` and the count only. Click again to expand. |
 | ⑤ | Resize · low stock | While unlocked, drag the bottom-right corner to set width/height. The number on an icon is the uses left, as on the game's action bar (charges for items with charges, reagent uses for items and class skills that take reagents). Consumables, reagents and ammo that are running low show a **red** count. |
 
-#### Automatic categories (15)
+#### Categories (16)
 
 | Category | Contents |
 |---|---|
@@ -178,13 +189,23 @@ Utility Bar **collects usable bag items, equipped on-use gear, professions, form
 | Chests & Other | Lockboxes and other usable items |
 | Professions | Learned profession windows/skills |
 | Forms & Stances | Druid forms (including Sea Lion Form), warrior stances, paladin auras (including resistance auras), … |
-| Class Skills | Resurrection, teleports/portals, blessings, tracking, pet care, conjuration, … |
-| Reagents & Ammo | Spell reagents, arrows and bullets |
+| Class Skills | Resurrection, teleports/portals, blessings and buffs, tracking, pet care and demon summons, shaman totems, conjuration, … |
+| Reagents & Ammo | Spell reagents (the reagent bag too), totems, arrows and bullets |
+| Memos | Your own memos (see below) |
 
-- **In combat**: the game does not allow rebuilding the bar during combat, so the layout stays as it is and only counts update live. Items used up during combat are dimmed and removed after combat. If combat starts while you are moving or resizing the bar, it stops right there and keeps the position.
+- **In combat**: the game does not allow rebuilding the bar during combat, so the layout stays as it is while counts, cooldowns and the dimmed look update live. Clicking a category header folds or opens it in combat too. Items used up during combat are dimmed and removed after combat. If combat starts while you are moving or resizing the bar, it stops right there and keeps the position.
+- Each button belongs to its item or spell, so a gamepad or a `/click` macro never presses another item after your bags change.
 - Recipe items are never put on the bar.
 - With **best only** enabled, the bar keeps just **one best usable item per type** (health potion, mana potion, food, drink, buff food, bandage) for your level.
 - **Cast on key down**: the bar's buttons follow the game's “cast on key down” option (a change made in combat applies after combat).
+
+#### Memos
+
+- Click **+** in the **Memos** category to write a memo. Each memo gets a button (the icon of its first item link, or a note); hover it to read the memo, click it to open the memo window.
+- While the memo window is open, **Shift+click** an item (bags, chat) or a quest (quest log, quest trackers) to put its link at the cursor. With the chat box open the link goes to chat; with the Group Finder post open too, the box you are typing in (or typed in last) takes it.
+- Hover a link in a memo for its tooltip; Shift+click it to put it into the open chat box.
+- Click the **title** of the memo window to name the memo (Enter keeps it, Esc cancels, empty is "Memo N" again). The name shows on top of the button's tooltip.
+- A memo with no text and no name is removed when you close the window. Memos are shared by all characters of the account.
 
 #### Auto-summon companion pet (off by default)
 
@@ -197,7 +218,7 @@ Turn it on in the settings and, whenever no companion pet is out, the bar summon
 
 | No. | Option | Description | Default |
 |---|---|---|---|
-| ① | Visible categories | Turn each of the 15 categories on or off. | All on |
+| ① | Visible categories | Turn each of the 16 categories (memos included) on or off. | All on |
 | ② | Show all icons without categories | Unified mode: icons only, no headers. | Off |
 | ② | Food, potions, bandages: best only | Keep one best item per type. | Off |
 | ② | Grow upward | Lets the bar grow upward when placed at the bottom of the screen. | Off |
@@ -208,7 +229,7 @@ Turn it on in the settings and, whenever no companion pet is out, the bar summon
 | ③ | Icon size | 24–64 (steps of 2) | 36 |
 | ③ | Icons per row | 4–16 | 8 |
 | ③ | Opacity | 30–100% (steps of 10) | 100% |
-| ③ | Show only on mouseover | Hidden until you mouse over it. | Off |
+| ③ | Show only on mouseover | Hidden until you mouse over it; while hidden it takes no clicks, and in combat it stays shown. | Off |
 | ④ | Lock / Hide toolbar | Locking makes the background transparent; the bar then only moves with Ctrl held. Hide hides the whole bar. | Unlocked · shown |
 | ④ | Expand all / Collapse all / Refresh | Expand or collapse every category; rescan bags, gear and spells. | - |
 | ④ | Restore hidden icons (n) | Brings back all hidden icons (count in brackets). | - |
@@ -225,11 +246,12 @@ The same window can also be opened from the game's **Settings → AddOns → EzW
 | `/ezub lock` | Lock/unlock the bar |
 | `/ezub show` / `/ezub hide` | Show / hide the bar |
 | `/ezub refresh` | Rescan bags, gear and spells |
+| `/ezub memo` | Write a new memo |
 | `/ezub lang <auto\|ko\|en\|de\|fr\|es\|ru\|cn\|tw>` | Change display language |
 
 ### Saved data
 
-- `EzWoW_UtilityBarDB` (account-wide): visible categories, order and collapsed state, hidden icons, position/size, language, etc.
+- `EzWoW_UtilityBarDB` (account-wide): visible categories, order and collapsed state, hidden icons, position/size, language, memos, etc.
 
 ### Tips
 

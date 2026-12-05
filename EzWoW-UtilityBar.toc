@@ -29,12 +29,21 @@
 
 Libs\EzWoWGamePad\GamePad.lua
 Libs\EzWoWShare\Share.lua
+Libs\EzWoWKit\Kit.lua
 Core\Init.lua
 Core\UIKit.lua
 Core\Locales.lua
-Data\ClassificationRules.lua
-Modules\InventoryScanner.lua
+Data\Items.lua
+Data\Spells.lua
+Data\NameRules.lua
+Modules\Facts.lua
+Modules\Catalog.lua
+Modules\Memo.lua
 Modules\PetSummon.lua
-UI\ToolbarFrame.lua
+UI\Skeleton.lua
+UI\Painter.lua
+UI\Bar.lua
+UI\MemoEditor.lua
 UI\LanguageDropdown.lua
 UI\OptionsWindow.lua
+Modules\Dev.lua

@@ -1,133 +1,115 @@
 --===========================================================================
 -- EzWoW - Utility Bar
--- Core/Init.lua : Namespace, EzWoW Style Palette, Taint Guards & SavedVariables
+-- Core/Init.lua : namespace, style, settings (defaults, normalising, numbered
+-- migrations) and small text helpers
 --===========================================================================
+-- The addon has three layers:
+--   * the secure skeleton (UI/Skeleton.lua): secure buttons and headers made at
+--     PLAYER_LOGIN; attributes, positions and show / hide change only out of
+--     combat (Kit.AfterCombat), except the folding of a category, which a
+--     header click does in combat too through a restricted snippet;
+--   * the painter (UI/Painter.lua): counts, cooldowns, the gray look, borders,
+--     header labels; it never stops in combat and hands secret values straight
+--     to the game's display functions;
+--   * the data (Data/*, Modules/Facts.lua, Modules/Catalog.lua): what gets a
+--     button, read from the game's item and spell facts, changed per bag, slot
+--     or spell.
 local ADDON_NAME, ns = ...
-local CoreBootstrap = ns.CoreBootstrap or {}
-ns.CoreBootstrap = CoreBootstrap
-local type, pairs, ipairs, tonumber, tostring, select, pcall = type, pairs, ipairs, tonumber, tostring, select, pcall
+local Kit = ns.Kit
+local type, pairs, ipairs, tonumber, tostring, pcall = type, pairs, ipairs, tonumber, tostring, pcall
 
-_G.EzWoW_UtilityBar = ns
 _G.EzWoW_UtilityBar = ns
 
 ns.ADDON_NAME = ADDON_NAME or "EzWoW-UtilityBar"
+ns.TITLE = "EzWoW - Utility Bar"
 ns.MEDIA_PATH = "Interface\\AddOns\\EzWoW-UtilityBar\\Media\\"
 ns.DONATE_URL = "https://buymeacoffee.com/qqhrqqhr2"
 
 -----------------------------------------------------------------------------
--- EzWoW Style v1.0 Palette (Brand Accent: Purple #C9A4EF)
+-- EzWoW style (brand accent: purple #C9A4EF)
 -----------------------------------------------------------------------------
 ns.Style = {
-    bgPrimary   = { 0.071, 0.094, 0.122, 0.93 }, -- #12181F
-    bgSecondary = { 0.114, 0.157, 0.192, 0.96 }, -- #1D2831
-    border      = { 0.204, 0.298, 0.357, 1.00 }, -- #344C5B
-    textBody    = { 0.929, 0.957, 0.969, 1.00 }, -- #EDF4F7
-    textMuted   = { 0.655, 0.725, 0.773, 1.00 }, -- #A7B9C5
-    accent      = { 0.788, 0.643, 0.937, 1.00 }, -- #C9A4EF
+    bgPrimary   = { 0.071, 0.094, 0.122, 0.93 },
+    bgSecondary = { 0.114, 0.157, 0.192, 0.96 },
+    bgInput     = { 0.047, 0.067, 0.086, 0.96 },
+    border      = { 0.204, 0.298, 0.357, 1.00 },
+    textBody    = { 0.929, 0.957, 0.969, 1.00 },
+    textMuted   = { 0.655, 0.725, 0.773, 1.00 },
+    accent      = { 0.788, 0.643, 0.937, 1.00 },
     accentHex   = "C9A4EF",
     gold        = { 0.950, 0.760, 0.330, 1.00 },
-    warning     = { 0.906, 0.486, 0.439, 1.00 }, -- #E77C70
-    disabled    = { 0.388, 0.447, 0.482, 1.00 }, -- #63727B
+    warning     = { 0.906, 0.486, 0.439, 1.00 },
+    disabled    = { 0.388, 0.447, 0.482, 1.00 },
 }
 
 -----------------------------------------------------------------------------
--- Default Category Order & Configuration Schema
+-- Categories and settings
 -----------------------------------------------------------------------------
 ns.DEFAULT_ORDER = {
-    "potion",
-    "trinket",
-    "elixir",
-    "weaponbuff",
-    "food",
-    "bandage",
-    "camping",
-    "quest",
-    "travel",
-    "engineering",
-    "other",
-    "profession",
-    "forms",
-    "classskill",
-    "reagent",
+    "potion", "trinket", "elixir", "weaponbuff", "food", "bandage", "camping", "quest", "travel",
+    "engineering", "other", "profession", "forms", "classskill", "reagent", "memo",
 }
 
 ns.DEFAULTS = {
-    size         = 36,
-    columns      = 8,
-    locked       = false,
-    visible      = true,
-    opacity      = 1,
-    fade         = false,
-    categories   = {},
-    collapsed    = {},
-    hidden       = {},
-    language     = "auto",
-    position     = nil,
-    manualWidth  = nil,
-    manualHeight = nil,
-    unified      = false,
-    spellRanks   = "highest",
-    bestOnly     = false,
-    growUp       = false,
-    lowStockWarn = true,
+    size          = 36,
+    columns       = 8,
+    locked        = false,
+    visible       = true,
+    opacity       = 1,
+    fade          = false,
+    categories    = {},
+    collapsed     = {},
+    hidden        = {},
+    language      = "auto",
+    unified       = false,
+    spellRanks    = "highest",
+    bestOnly      = false,
+    growUp        = false,
+    lowStockWarn  = true,
     autoSummonPet = false,
 }
 
+ns.LANG_CODES = { auto = true, koKR = true, enUS = true, deDE = true, frFR = true, esES = true, ruRU = true,
+    zhCN = true, zhTW = true }
+
 ns.order = {}
-for i, k in ipairs(ns.DEFAULT_ORDER) do
-    ns.order[i] = k
-end
-
-ns.waitingItems = {}
-ns.hoverUIActive = false
-ns.pendingRefresh = false
+for i, k in ipairs(ns.DEFAULT_ORDER) do ns.order[i] = k end
 
 -----------------------------------------------------------------------------
--- Security & String Helpers (Interface 16001)
+-- Helpers
 -----------------------------------------------------------------------------
-function ns.IsSecret(value)
-    return type(_G.issecretvalue) == "function" and _G.issecretvalue(value) and true or false
-end
+function ns.IsSecret(value) return Kit.IsSecret(value) end
 
-function ns.ToBooleanFlag(value)
-    if ns.IsSecret(value) then
-        return nil
-    end
-    return value == true or value == 1
-end
-
+-- lower case for ASCII and Cyrillic (UTF-8 byte arithmetic); secret or non-text -> ""
 function ns.LowerText(str)
-    local s = (str or ""):lower()
-    s = s:gsub("\208([\144-\159])", function(c)
-        return "\208" .. string.char(c:byte() + 32)
-    end)
-    s = s:gsub("\208([\160-\175])", function(c)
-        return "\209" .. string.char(c:byte() - 32)
-    end)
+    str = Kit.Str(str) or ""
+    local s = str:lower()
+    s = s:gsub("\208([\144-\159])", function(c) return "\208" .. string.char(c:byte() + 32) end)
+    s = s:gsub("\208([\160-\175])", function(c) return "\209" .. string.char(c:byte() - 32) end)
     s = s:gsub("\208\129", "\209\145")
     return s
 end
 
 function ns.GetVersion()
-    local getter = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local getter = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
     if type(getter) == "function" then
         local ok, ver = pcall(getter, ns.ADDON_NAME, "Version")
-        if ok and type(ver) == "string" and ver ~= "" and not ver:find("^@") then
-            return ver
-        end
+        ver = ok and Kit.Str(ver) or nil
+        if ver and ver ~= "" and not ver:find("^@") then return ver end
     end
     return ""
 end
 
 function ns.Print(msg)
-    print("|cffC9A4EFEzWoW - Utility Bar:|r " .. tostring(msg or ""))
+    print("|cffC9A4EF" .. ns.TITLE .. ":|r " .. tostring(msg or ""))
 end
 
+-- Fits a label: shrinks the text (SetTextScale keeps the font object, so a font
+-- addon still applies) and then cuts whole UTF-8 characters with "...".
 function ns.FitText(fs, text, maxWidth, baseSize, minSize)
     if not fs then return end
-    text = text or ""
-    fs:SetWordWrap(false)
-    -- SetTextScale keeps the font object (and any font addon's face); SetFont is the old-client fallback
+    text = Kit.Str(text) or ""
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
     if fs.SetTextScale then fs:SetTextScale(1) end
     local font, rawSize, flags = fs:GetFont()
     if not font then
@@ -144,89 +126,143 @@ function ns.FitText(fs, text, maxWidth, baseSize, minSize)
     applySize(baseSize)
     fs:SetText(text)
     local size = baseSize
-    while fs:GetStringWidth() > maxWidth and size > minSize do
+    while (fs:GetStringWidth() or 0) > maxWidth and size > minSize do
         size = size - 0.5
         applySize(size)
     end
-    if fs:GetStringWidth() > maxWidth then
-        local original = text
-        while #text > 0 and fs:GetStringWidth() > maxWidth do
-            -- drop the whole last character (all bytes of a Korean / Chinese letter)
-            local cut = #text
-            while cut > 1 and string.byte(text, cut) >= 128 and string.byte(text, cut) < 192 do
-                cut = cut - 1
-            end
-            text = text:sub(1, cut - 1)
-            fs:SetText(text .. "...")
-            if text == original then break end
-        end
+    local guard = #text
+    while #text > 0 and (fs:GetStringWidth() or 0) > maxWidth and guard > 0 do
+        guard = guard - 1
+        local cut = Kit.Cut(text, #text - 1) or ""
+        if cut == text then break end
+        text = cut
+        fs:SetText(text .. "...")
     end
 end
 
 -----------------------------------------------------------------------------
--- SavedVariables Initialization & Normalization
+-- Saved settings: numbered steps (each runs once, marked in db.kitSteps) and
+-- a normalising pass at every login (a bad value never reaches the layout).
+-- Key names stay as they were: the player's settings carry over.
 -----------------------------------------------------------------------------
-function ns:InitDB()
-    if type(_G.EzWoW_UtilityBarDB) ~= "table" then
-        if type(_G.EzWoW_UtilityBarDB) == "table" and next(_G.EzWoW_UtilityBarDB) ~= nil then
-            _G.EzWoW_UtilityBarDB = _G.EzWoW_UtilityBarDB
-        else
-            _G.EzWoW_UtilityBarDB = {}
+ns.MIGRATIONS = {
+    -- 1. the developer's flicker records move to the developer check (Kit.Dev.Note)
+    [1] = function(db)
+        db.devFlicker = nil
+    end,
+    -- 2. the memo group (new): shown, open, last in the order
+    [2] = function(db)
+        if type(db.order) == "table" then
+            local have = false
+            for _, k in ipairs(db.order) do if k == "memo" then have = true end end
+            if not have then db.order[#db.order + 1] = "memo" end
         end
-    elseif type(_G.EzWoW_UtilityBarDB) == "table" then
-        for k, v in pairs(_G.EzWoW_UtilityBarDB) do
-            if _G.EzWoW_UtilityBarDB[k] == nil then
-                _G.EzWoW_UtilityBarDB[k] = v
-            end
+        if type(db.categories) == "table" and db.categories.memo == nil then db.categories.memo = true end
+        if type(db.collapsed) == "table" and db.collapsed.memo == nil then db.collapsed.memo = false end
+    end,
+    -- 3. memos (account-wide): { list = { { id, text } }, nextId }
+    [3] = function(db)
+        if type(db.memos) ~= "table" then db.memos = { list = {}, nextId = 1 } end
+    end,
+}
+
+local function clampNumber(v, lo, hi, default)
+    v = Kit.Num(v)
+    if not v then return default end
+    if v < lo then return lo end
+    if v > hi then return hi end
+    return v
+end
+
+local function boolOr(v, default)
+    if type(v) == "boolean" then return v end
+    return default
+end
+
+function ns.NormalizeDB(db)
+    for k, v in pairs(ns.DEFAULTS) do
+        if db[k] == nil then
+            if type(v) == "table" then db[k] = {} else db[k] = v end
+        end
+    end
+    db.size = math.floor(clampNumber(db.size, 24, 64, 36) + 0.5)
+    db.columns = math.floor(clampNumber(db.columns, 1, 16, 8) + 0.5)
+    db.opacity = clampNumber(db.opacity, 0.3, 1, 1)
+    if db.manualWidth ~= nil then db.manualWidth = clampNumber(db.manualWidth, 190, 900, nil) end
+    if db.manualHeight ~= nil then db.manualHeight = clampNumber(db.manualHeight, 48, 900, nil) end
+    for _, key in ipairs({ "locked", "visible", "fade", "unified", "bestOnly", "growUp", "lowStockWarn",
+        "autoSummonPet" }) do
+        db[key] = boolOr(db[key], ns.DEFAULTS[key])
+    end
+    if db.spellRanks ~= "all" then db.spellRanks = "highest" end
+    if not ns.LANG_CODES[db.language] then db.language = "auto" end
+    local p = db.position
+    if p ~= nil then
+        if type(p) ~= "table" or type(p[1]) ~= "string" or type(p[2]) ~= "string"
+            or not Kit.Num(p[3]) or not Kit.Num(p[4]) then
+            db.position = nil
         end
     end
 
-    _G.EzWoW_UtilityBarDB = _G.EzWoW_UtilityBarDB
-    self.db = _G.EzWoW_UtilityBarDB
+    if type(db.categories) ~= "table" then db.categories = {} end
+    db.categories.bomb = nil
+    if type(db.collapsed) ~= "table" then db.collapsed = {} end
+    if type(db.hidden) ~= "table" then db.hidden = {} end
 
-    for k, v in pairs(self.DEFAULTS) do
-        if self.db[k] == nil then
-            if type(v) == "table" then
-                self.db[k] = {}
-            else
-                self.db[k] = v
-            end
-        end
-    end
-
-    self.db.categories = type(self.db.categories) == "table" and self.db.categories or {}
-    self.db.categories.bomb = nil
-
-    local validSet = {}
-    for _, key in ipairs(self.DEFAULT_ORDER) do
-        validSet[key] = true
-    end
-
-    local resolvedOrder, seen = {}, {}
-    if type(self.db.order) == "table" then
-        for _, key in ipairs(self.db.order) do
-            if validSet[key] and not seen[key] then
-                resolvedOrder[#resolvedOrder + 1] = key
+    local valid = {}
+    for _, key in ipairs(ns.DEFAULT_ORDER) do valid[key] = true end
+    local order, seen = {}, {}
+    if type(db.order) == "table" then
+        for _, key in ipairs(db.order) do
+            if valid[key] and not seen[key] then
+                order[#order + 1] = key
                 seen[key] = true
             end
         end
     end
-    for _, key in ipairs(self.DEFAULT_ORDER) do
+    for _, key in ipairs(ns.DEFAULT_ORDER) do
         if not seen[key] then
-            resolvedOrder[#resolvedOrder + 1] = key
+            order[#order + 1] = key
             seen[key] = true
         end
     end
-
-    self.order = resolvedOrder
-    self.db.order = resolvedOrder
-
-    if type(self.db.collapsed) ~= "table" then self.db.collapsed = {} end
-    if type(self.db.hidden) ~= "table" then self.db.hidden = {} end
-    if type(self.db.opacity) ~= "number" then self.db.opacity = 1 end
-
-    for _, key in ipairs(self.order) do
-        if self.db.categories[key] == nil then self.db.categories[key] = true end
-        if self.db.collapsed[key] == nil then self.db.collapsed[key] = false end
+    db.order = order
+    for _, key in ipairs(order) do
+        if db.categories[key] == nil then db.categories[key] = true end
+        if db.collapsed[key] == nil then db.collapsed[key] = false end
     end
+
+    local memos = db.memos
+    if type(memos) ~= "table" then
+        memos = {}
+        db.memos = memos
+    end
+    if type(memos.list) ~= "table" then memos.list = {} end
+    local kept, maxId = {}, 0
+    for _, m in ipairs(memos.list) do
+        local id = Kit.Num(type(m) == "table" and m.id or nil)
+        if id and type(m.text) == "string" then
+            kept[#kept + 1] = m
+            if id > maxId then maxId = id end
+        end
+    end
+    memos.list = kept
+    memos.nextId = math.max(Kit.Num(memos.nextId) or 1, maxId + 1)
+    return db
+end
+
+function ns:InitDB()
+    if type(_G.EzWoW_UtilityBarDB) ~= "table" then _G.EzWoW_UtilityBarDB = {} end
+    local db = _G.EzWoW_UtilityBarDB
+    -- the steps need the tables they touch: defaults first
+    for k, v in pairs(ns.DEFAULTS) do
+        if db[k] == nil then
+            if type(v) == "table" then db[k] = {} else db[k] = v end
+        end
+    end
+    Kit.Migrate(db, ns.MIGRATIONS)
+    ns.NormalizeDB(db)
+    self.db = db
+    self.order = db.order
+    return db
 end

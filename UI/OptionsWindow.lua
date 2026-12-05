@@ -1,11 +1,16 @@
 --===========================================================================
 -- EzWoW - Utility Bar
--- UI/OptionsWindow.lua : EzWoW Style Settings Window, Blizzard Launcher & Slash
+-- UI/OptionsWindow.lua : the settings window (EzWoWUtilityBarConfig), the game's
+-- Settings > AddOns page and the slash commands
 --===========================================================================
+-- Every setting is saved at once. What changes the bar's secure layout (size,
+-- columns, categories, ranks...) is applied out of combat (in combat it waits
+-- for the end of combat); the lock look, opacity and texts change at once.
 local _, ns = ...
+local Kit = ns.Kit
 local SettingsDialog = ns.SettingsDialog or {}
 ns.SettingsDialog = SettingsDialog
-local type, pairs, ipairs, tonumber, tostring, select, pcall = type, pairs, ipairs, tonumber, tostring, select, pcall
+local type, pairs, ipairs, tostring, pcall = type, pairs, ipairs, tostring, pcall
 
 local configFrame = nil
 local optionsPanel = nil
@@ -119,9 +124,7 @@ function ns:ToggleOptions()
     top:SetBackdropColor(0.114, 0.157, 0.192, 0.98)
     top:EnableMouse(true)
     top:RegisterForDrag("LeftButton")
-    top:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then configFrame:StartMoving() end
-    end)
+    top:SetScript("OnDragStart", function() configFrame:StartMoving() end)
     top:SetScript("OnDragStop", function()
         configFrame:StopMovingOrSizing()
     end)
@@ -206,8 +209,8 @@ function ns:ToggleOptions()
         c:SetScript("OnClick", function(btn)
             local key = ns.order[i]
             if key then
-                db.categories[key] = btn:GetChecked()
-                ns:RefreshToolbar()
+                db.categories[key] = btn:GetChecked() and true or false
+                ns.RequestLayout()
             end
         end)
         categoryChecks[i] = c
@@ -228,7 +231,8 @@ function ns:ToggleOptions()
         t:SetTextColor(0.929, 0.957, 0.969)
         c:SetScript("OnClick", function(btn)
             db[dbKey] = not not btn:GetChecked()
-            ns:RefreshToolbar()
+            ns.RequestLayout()
+            if ns.Painter then ns.Painter.MarkAll("all") end
         end)
         return c, t
     end
@@ -333,11 +337,11 @@ function ns:ToggleOptions()
     end
 
     local sizeLabel, sizeValue = CreateStepper(20, -494, function() return db.size or 36 end, function(v)
-        db.size = v; db.manualWidth = nil; ns:RefreshToolbar()
+        db.size = v; db.manualWidth = nil; ns.RequestLayout()
     end, 24, 64, 2)
 
     local colsLabel, colsValue = CreateStepper(210, -494, function() return db.columns or 8 end, function(v)
-        db.columns = v; db.manualWidth = nil; ns:RefreshToolbar()
+        db.columns = v; db.manualWidth = nil; ns.RequestLayout()
     end, 4, 16, 1)
 
     local function GetOpacityPct()
@@ -345,6 +349,7 @@ function ns:ToggleOptions()
     end
     local alphaLabel, alphaValue = CreateStepper(20, -527, GetOpacityPct, function(v)
         db.opacity = v / 100
+        if ns.Bar then ns.Bar.UpdateFade() end
     end, 30, 100, 10)
 
     local fadeCheck = CreateFrame("CheckButton", nil, configFrame, "UICheckButtonTemplate")
@@ -356,34 +361,36 @@ function ns:ToggleOptions()
     fadeText:SetWidth(160)
     fadeText:SetJustifyH("LEFT")
     fadeText:SetTextColor(0.929, 0.957, 0.969)
-    fadeCheck:SetScript("OnClick", function(s) db.fade = not not s:GetChecked() end)
+    fadeCheck:SetScript("OnClick", function(s)
+        db.fade = not not s:GetChecked()
+        if ns.Bar then ns.Bar.UpdateFade() end
+    end)
 
     local lockBtn, lockText = CreateActionButton(ns:L("lock"), 20, -560, function()
-        db.locked = not db.locked; ns:RefreshToolbar()
+        ns.Bar.SetLocked(not db.locked)
     end)
     local visBtn, visText = CreateActionButton(ns:L("show"), 219, -560, function()
-        db.visible = not db.visible; ns:RefreshToolbar()
+        db.visible = not db.visible; ns.RequestLayout()
     end)
     local _, expandText = CreateActionButton(ns:L("expand"), 20, -595, function()
-        for _, k in ipairs(ns.order) do db.collapsed[k] = false end
-        ns:RefreshToolbar()
+        ns.Bar.SetAllCollapsed(false)
     end)
     local _, collapseText = CreateActionButton(ns:L("collapse"), 219, -595, function()
-        for _, k in ipairs(ns.order) do db.collapsed[k] = true end
-        ns:RefreshToolbar()
+        ns.Bar.SetAllCollapsed(true)
     end)
     local _, refreshText = CreateActionButton(ns:L("refresh"), 20, -630, function()
         ns:RefreshToolbar()
     end)
     local _, restoreText = CreateActionButton(ns:L("restore"), 219, -630, function()
         db.hidden = {}
-        ns:RefreshToolbar()
+        ns.RequestLayout()
         updateLabels()
     end)
 
     -- 4. Reset Position & Support / Donate Buttons & Footer
     local resetPosBtn, resetPosText = CreateActionButton(ns:L("resetPos"), 20, -688, function()
-        if InCombatLockdown() then return end
+        -- (the bar holds secure buttons: it moves out of combat only)
+        if Kit.InCombat() then return end
         db.position = nil
         db.visible = true
         db.manualWidth = nil
@@ -392,7 +399,7 @@ function ns:ToggleOptions()
             ns.MainFrame:ClearAllPoints()
             ns.MainFrame:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
         end
-        ns:RefreshToolbar()
+        ns.RequestLayout()
         updateLabels()
     end)
     resetPosBtn:ClearAllPoints()
@@ -482,7 +489,7 @@ function ns:ToggleOptions()
     rankBtn:SetScript("OnClick", function()
         db.spellRanks = (db.spellRanks == "all") and "highest" or "all"
         updateLabels()
-        ns:RefreshToolbar()
+        ns.RequestLayout()
     end)
 
     -- click the box, then pick a language from the list
@@ -495,7 +502,8 @@ function ns:ToggleOptions()
         set = function(code)
             db.language = code
             updateLabels()
-            ns:RefreshToolbar()
+            ns.Painter.Decor()
+            if ns.MemoEditor and ns.MemoEditor.frame and ns.MemoEditor.frame:IsShown() then ns.MemoEditor.UpdateTexts() end
         end,
     })
 
@@ -503,7 +511,12 @@ function ns:ToggleOptions()
         btn:HookScript("OnClick", updateLabels)
     end
 
-    configFrame:SetScript("OnShow", updateLabels)
+    configFrame:SetScript("OnShow", function()
+        updateLabels()
+        if ns.Bar then ns.Bar.UpdateFade() end
+    end)
+    configFrame:HookScript("OnHide", function() if ns.Bar then ns.Bar.UpdateFade() end end)
+    if ns.Bar then ns.Bar.UpdateFade() end
     configFrame.updateLabels = updateLabels
     updateLabels()
 end
@@ -579,7 +592,7 @@ function ns:RegisterBlizzardOptions()
 end
 
 -----------------------------------------------------------------------------
--- Slash Commands (/ezub, /eub, /fub, /ezwowutilitybar)
+-- Slash commands (/ezub, /eub, /fub, /ezwowutilitybar)
 -----------------------------------------------------------------------------
 SLASH_EZWOWUTILITYBAR1 = "/ezub"
 SLASH_EZWOWUTILITYBAR2 = "/eub"
@@ -587,30 +600,32 @@ SLASH_EZWOWUTILITYBAR3 = "/fub"
 SLASH_EZWOWUTILITYBAR4 = "/ezwowutilitybar"
 
 SlashCmdList.EZWOWUTILITYBAR = function(msg)
-    local db = ns.db or _G.EzWoW_UtilityBarDB
-    if not db then
+    local db = ns.db
+    if not db or not ns.ready then
         ns.Print(ns:L("waiting"))
         return
     end
-    msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    msg = (Kit.Str(msg) or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "refresh" then
+        if ns.Catalog then ns.Catalog.Reset() end
         ns:RefreshToolbar()
     elseif msg == "flicker" or msg == "깜박" then
-        -- developer check: the last icons that flickered (UI/ToolbarFrame.lua, Flicker)
-        if ns.Flicker then ns.Flicker.Show(5) end
+        -- developer check: the last icons that flickered (Modules/Dev.lua)
+        if ns.Dev then ns.Dev.ShowFlicker(5) end
     elseif msg == "flicker clear" or msg == "깜박 지우기" then
-        db.devFlicker = nil
+        if ns.Dev then ns.Dev.ClearFlicker() end
         ns.Print("깜박임 기록을 지웠습니다.")
     elseif msg == "lock" then
-        db.locked = not db.locked
-        ns:RefreshToolbar()
+        ns.Bar.SetLocked(not db.locked)
         ns.Print(ns:L(db.locked and "lockedMsg" or "unlockedMsg"))
     elseif msg == "show" then
         db.visible = true
-        ns:RefreshToolbar()
+        ns.RequestLayout()
     elseif msg == "hide" then
         db.visible = false
-        ns:RefreshToolbar()
+        ns.RequestLayout()
+    elseif msg == "memo" or msg == "메모" then
+        if ns.MemoEditor then ns.MemoEditor.NewMemo() end
     elseif msg:match("^lang") then
         local arg = msg:match("^%S+%s+(%S+)")
         local norm = arg and ns.LANG_ALIASES[arg]
@@ -620,7 +635,8 @@ SlashCmdList.EZWOWUTILITYBAR = function(msg)
         end
         db.language = norm
         if configFrame and configFrame.updateLabels then configFrame.updateLabels() end
-        ns:RefreshToolbar()
+        ns.Painter.Decor()
+        if ns.MemoEditor and ns.MemoEditor.frame and ns.MemoEditor.frame:IsShown() then ns.MemoEditor.UpdateTexts() end
         ns.Print(ns:L("language") .. ": " .. norm .. " (" .. ns:GetActiveLang() .. ")")
     else
         ns:ToggleOptions()
