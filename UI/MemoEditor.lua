@@ -8,9 +8,8 @@
 --   cursor of the memo - unless the chat box is open, or another EzWoW box
 --   (the Group Finder post) is being typed in or was typed in last
 --   (ns.Memo.LinkGoesTo). The memo keeps the keyboard so typing goes on.
--- * Out of the edit box the memo is shown with live links: the mouse on a
---   link shows its tooltip, Shift+click puts it into the open chat box (the
---   chat box is never opened from here).
+-- * The memo body is a native multiline edit box. While unfocused, links
+--   show tooltips and Shift+click inserts them into the open chat box.
 -- * An empty memo (no text, no name of its own) is removed when the window closes.
 -- * The title is a box: a click on it names the memo (Enter or a click elsewhere keeps the name, Esc goes back,
 --   an empty name is "Memo N" again).
@@ -57,6 +56,91 @@ end
 local function setStatus(key)
     if not E.status then return end
     E.status:SetText(key and ns:L(key) or "")
+end
+
+local function copyText()
+    return M.Plain(E.edit:GetText())
+end
+
+local function buildCopyPanel(parent)
+    local panel = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    panel:SetAllPoints(parent)
+    panel:SetFrameLevel(parent:GetFrameLevel() + 10)
+    panel:EnableMouse(true)
+    ns.UIKit:ApplyBackdrop(panel)
+    panel:SetBackdropColor(0.071, 0.094, 0.122, 1)
+    panel:SetBackdropBorderColor(0.788, 0.643, 0.937, 1)
+    panel:Hide()
+
+    local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    hint:SetPoint("TOPLEFT", 14, -14)
+    hint:SetPoint("TOPRIGHT", -14, -14)
+    hint:SetJustifyH("LEFT")
+    panel.hint = hint
+
+    local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 14, -52)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 48)
+    panel.scroll = scroll
+
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    edit:SetFontObject(ChatFontNormal)
+    edit:SetWidth(W - 46)
+    if edit.SetMaxBytes then edit:SetMaxBytes(M.MAX_BYTES) end
+    scroll:SetScrollChild(edit)
+    panel.edit = edit
+
+    local measure = panel:CreateFontString(nil, "BACKGROUND", "ChatFontNormal")
+    measure:SetPoint("TOPLEFT")
+    measure:SetWidth(W - 46)
+    measure:SetWordWrap(true)
+    measure:SetAlpha(0)
+    panel.measure = measure
+
+    local close = flatButton(panel, 104, 26, "")
+    close:SetPoint("BOTTOMRIGHT", -12, 12)
+    close:SetScript("OnClick", function() panel:Hide() end)
+    panel.close = close
+
+    edit:SetScript("OnEscapePressed", function() panel:Hide() end)
+    edit:SetScript("OnTextChanged", function(self)
+        -- Native selection and copy remain available. Typing into this field never edits the memo.
+        local text = panel.snapshot
+        if text and self:GetText() ~= text then
+            self:SetText(text)
+            self:HighlightText()
+        end
+    end)
+    panel:SetScript("OnHide", function()
+        panel.snapshot = nil
+        edit:ClearFocus()
+        edit:SetText("")
+        measure:SetText("")
+    end)
+    return panel
+end
+
+function E.ShowCopy()
+    if not (E.frame and E.frame:IsShown() and E.memoId) then return end
+    local text = copyText()
+    if not text:find("%S") then return end
+    local panel = E.copyPanel
+    if not panel then
+        panel = buildCopyPanel(E.frame)
+        E.copyPanel = panel
+    end
+    panel.hint:SetText(ns:L("memoCopyHint"))
+    panel.close.label:SetText(ns:L("memoClose"))
+    panel.snapshot = text
+    panel.measure:SetText(text)
+    panel.edit:SetText(text)
+    panel:Show()
+    panel.edit:SetHeight(math.max(panel.scroll:GetHeight() or 0, panel.measure:GetStringHeight() + 8, 40))
+    panel.scroll:SetVerticalScroll(0)
+    panel.edit:SetFocus()
+    panel.edit:HighlightText()
 end
 
 -----------------------------------------------------------------------------
@@ -155,6 +239,9 @@ local function build()
     if edit.SetMaxBytes then edit:SetMaxBytes(M.MAX_BYTES) end
     scroll:SetScrollChild(edit)
     E.edit = edit
+    edit:EnableMouse(true)
+    if edit.SetAltArrowKeyMode then edit:SetAltArrowKeyMode(false) end
+    if edit.SetHyperlinksEnabled then edit:SetHyperlinksEnabled(true) end
     -- the text cursor, drawn here: at the place OnCursorChanged gives, blinking while the box is typed in
     local caret = edit:CreateTexture(nil, "OVERLAY")
     caret:SetColorTexture(0.929, 0.957, 0.969, 1)
@@ -178,20 +265,10 @@ local function build()
     widthMeasure:SetAlpha(0)
     E.rowMeasure, E.widthMeasure = rowMeasure, widthMeasure
 
-    -- the memo with live links (shown while the edit box is not being typed in)
-    local view = CreateFrame("Frame", nil, edit)
-    view:SetAllPoints(edit)
-    view:EnableMouse(true)
-    if view.SetHyperlinksEnabled then view:SetHyperlinksEnabled(true) end
-    local viewText = view:CreateFontString(nil, "OVERLAY")
-    viewText:SetFontObject(ChatFontNormal)
-    viewText:SetPoint("TOPLEFT", 0, 0)
-    viewText:SetPoint("TOPRIGHT", 0, 0)
-    viewText:SetJustifyH("LEFT")
-    viewText:SetJustifyV("TOP")
-    viewText:SetTextColor(0.929, 0.957, 0.969)
-    if viewText.SetWordWrap then viewText:SetWordWrap(true) end
-    E.view, E.viewText = view, viewText
+    local placeholder = edit:CreateFontString(nil, "OVERLAY", "ChatFontNormal")
+    placeholder:SetPoint("TOPLEFT")
+    placeholder:SetTextColor(0.655, 0.725, 0.773)
+    E.placeholder = placeholder
 
     -- footer
     local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -205,11 +282,15 @@ local function build()
     status:SetPoint("BOTTOM", f, "BOTTOM", 0, 44)
     status:SetTextColor(0.906, 0.486, 0.439)
     E.status = status
-    local del = flatButton(f, 120, 26, "")
+    local del = flatButton(f, 104, 26, "")
     del:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
     del:SetScript("OnClick", function() E.AskDelete() end)
     E.deleteBtn = del
-    local done = flatButton(f, 120, 26, "")
+    local copy = flatButton(f, 104, 26, "")
+    copy:SetPoint("BOTTOM", 0, 12)
+    copy:SetScript("OnClick", E.ShowCopy)
+    E.copyBtn = copy
+    local done = flatButton(f, 104, 26, "")
     done:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
     done:SetScript("OnClick", function() f:Hide() end)
     E.closeBtn = done
@@ -222,6 +303,7 @@ local function build()
     end)
     edit:SetScript("OnTextChanged", function(self, userInput)
         E.FitHeight()
+        copy:SetEnabled(copyText():find("%S") ~= nil)
         if E.loading or not E.memoId then return end
         if userInput then E.typedAt = M.Stamp() end
         M.Set(E.memoId, self:GetText() or "")
@@ -238,20 +320,12 @@ local function build()
             if row and row > 0 then top = row * step end
         end
         if at ~= E.lastCursor then
-            E.lastCursor = at
+            E.previousCursor, E.lastCursor = E.lastCursor, at
             E.cursorMovedAt = GetTime()
-            if E.arrowPress then E.arrowPress.moved = true end
         end
-        -- the x Up/Down aims at: kept while Up/Down moves the cursor here
         if at == nil or at ~= E.rowMovedTo then E.goalX = x end
         E.rowMovedTo = nil
-        E.PlaceCaret(x, -top, height)
-        local cur, viewH = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
-        if top < cur then
-            scroll:SetVerticalScroll(top)
-        elseif top + height > cur + viewH then
-            scroll:SetVerticalScroll(top + height - viewH)
-        end
+        E.DrawCursor(x, top, height)
     end)
     -- the cursor blinks only while the box is typed in: a 0.5 s timer step, no OnUpdate (the addon keeps
     -- one driver). A newer start or the end of typing raises E.blinkGen, which stops the older chain.
@@ -278,63 +352,120 @@ local function build()
     end
     edit:SetScript("OnEditFocusGained", function(self)
         E.typedAt = M.Stamp()
-        view:Hide()
+        self:EnableKeyboard(true)
+        if self.SetHyperlinksEnabled then self:SetHyperlinksEnabled(false) end
+        if GameTooltip.IsOwned and GameTooltip:IsOwned(f) then GameTooltip:Hide() end
+        placeholder:Hide()
         E.StartBlink()
     end)
     edit:SetScript("OnEditFocusLost", function(self)
         E.cursor = self:GetCursorPosition()
+        self:EnableKeyboard(false)
+        E.arrowPress = nil
         E.blinkGen = (E.blinkGen or 0) + 1
         caret:Hide()
-        E.ShowView()
+        if self.SetHyperlinksEnabled then self:SetHyperlinksEnabled(true) end
+        E.FitHeight()
     end)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    -- Up/Down: the game's own move is waited for one frame; when the cursor has not moved, it goes to the row
-    -- above/below here, nearest the x it had (2026-12-04 user: "커서가 위아래로는 안 가네, 옆으로만 이동되고")
-    edit:SetScript("OnArrowPressed", function(self, key)
-        if key ~= "UP" and key ~= "DOWN" then return end
-        local press = { at = Kit.Num(self:GetCursorPosition()), text = self:GetText() or "",
-                        moved = E.cursorMovedAt == GetTime() }
-        if not press.at then return end
+    -- OnKeyDown sees the key before the game handles it. OnArrowPressed also
+    -- works on clients that deliver only the specialized event.
+    local function queueArrow(self, key, beforeNative)
+        local dir = (key == "UP" or key == "UPARROW") and -1
+            or ((key == "DOWN" or key == "DOWNARROW") and 1)
+        if not dir or not self:HasFocus() or E.arrowPress then return end
+        if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then return end
+        local at, text = Kit.Num(self:GetCursorPosition()), self:GetText() or ""
+        if not at then return end
+        local row = E.RowOf(text, at)
+        if not beforeNative and E.cursorMovedAt == GetTime() and E.previousCursor
+            and row - E.RowOf(text, E.previousCursor) == dir then return end
+        local press = {at = at, x = E.goalX, memo = E.memoId}
         E.arrowPress = press
         C_Timer.After(0, function()
             if E.arrowPress ~= press then return end
             E.arrowPress = nil
-            if press.moved or not self:HasFocus() or (self:GetText() or "") ~= press.text
-                or Kit.Num(self:GetCursorPosition()) ~= press.at then
-                return
-            end
-            local to = E.RowMove(press.text, press.at, key == "UP" and -1 or 1, E.goalX or 0)
-            if to and to ~= press.at then
-                E.rowMovedTo = to
-                self:SetCursorPosition(to)
+            if not self:HasFocus() or E.memoId ~= press.memo or (self:GetText() or "") ~= text then return end
+            local current = Kit.Num(self:GetCursorPosition()) or at
+            if E.RowOf(text, current) - row == dir then return end
+            local to = E.RowMove(text, at, dir, press.x)
+            if to and to ~= current then E.MoveCaret(to, press.x) end
+        end)
+    end
+    edit:SetScript("OnKeyDown", function(self, key) queueArrow(self, key, true) end)
+    edit:SetScript("OnArrowPressed", function(self, key) queueArrow(self, key, false) end)
+
+    local function mouseDown(_, button)
+        if button ~= "LeftButton" or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then return end
+        local point = E.MousePoint()
+        if point then
+            point.memo = E.memoId
+            point.text = edit:GetText() or ""
+        end
+        E.mousePress = point
+    end
+    local function mouseUp(_, button)
+        if button ~= "LeftButton" then return end
+        local first = E.mousePress
+        E.mousePress = nil
+        if not first then return end
+        local last = E.MousePoint()
+        if not last then return end
+        local dragging = math.abs(last.x - first.x) + math.abs(last.y - first.y) > 3
+        E.pendingMouse = first
+        C_Timer.After(0, function()
+            if E.pendingMouse ~= first then return end
+            E.pendingMouse = nil
+            if first.memo ~= E.memoId or not f:IsShown() or (E.copyPanel and E.copyPanel:IsShown())
+                or first.text ~= (edit:GetText() or "") then return end
+            local at = dragging and last.at or first.at
+            E.MoveCaret(at)
+            if dragging and at ~= first.at then
+                edit:HighlightText(math.min(first.at, at), math.max(first.at, at))
+            else
+                edit:HighlightText(0, 0)
             end
         end)
-    end)
-    -- a click on the text (not on a link) starts typing; a link's own click comes with the same mouse up,
-    -- so the choice is made on the next frame
-    view:SetScript("OnMouseUp", function()
-        E.linkClicked = nil
-        Kit.Defer("EzWoW-UtilityBar.memoFocus", function()
-            if E.linkClicked then
-                E.linkClicked = nil
-                return
-            end
-            E.FocusEdit()
-        end)
-    end)
-    view:SetScript("OnHyperlinkEnter", function(self, link)
-        if type(link) ~= "string" or Kit.IsSecret(link) then return end
+    end
+    edit:SetScript("OnMouseDown", mouseDown)
+    edit:SetScript("OnMouseUp", mouseUp)
+    scroll:EnableMouse(true)
+    scroll:SetScript("OnMouseDown", mouseDown)
+    scroll:SetScript("OnMouseUp", mouseUp)
+    edit:SetScript("OnHyperlinkEnter", function(_, link)
+        if not Kit.Str(link) then return end
         GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
         pcall(GameTooltip.SetHyperlink, GameTooltip, link)
         GameTooltip:Show()
     end)
-    view:SetScript("OnHyperlinkLeave", function()
+    edit:SetScript("OnHyperlinkLeave", function()
         if not GameTooltip.IsOwned or GameTooltip:IsOwned(f) then GameTooltip:Hide() end
     end)
-    view:SetScript("OnHyperlinkClick", function(_, _, text)
+    edit:SetScript("OnHyperlinkClick", function(self, link, text, button)
+        if button ~= "LeftButton" then return end
         if type(IsModifiedClick) == "function" and IsModifiedClick("CHATLINK") then
-            E.linkClicked = true
-            E.SendToChat(text)
+            E.mousePress, E.pendingMouse = nil, nil
+            local raw = Kit.Str(text)
+            if raw and raw:find("|H", 1, true) then
+                E.SendToChat(raw)
+                return
+            end
+            -- A native edit box can hand back the displayed label separately from the link payload.
+            local payload = Kit.Str(link)
+            local content = self:GetText() or ""
+            if not payload then return end
+            local first, header = content:find("|H" .. payload .. "|h", 1, true)
+            if not first then return end
+            local _, last = content:find("|h", header + 1, true)
+            if last then
+                local colour = content:sub(first - 10, first - 1)
+                if colour:match("^|c%x%x%x%x%x%x%x%x$") and content:sub(last + 1, last + 2) == "|r" then
+                    first, last = first - 10, last + 2
+                end
+                E.SendToChat(content:sub(first, last))
+            end
+        else
+            E.FocusEdit()
         end
     end)
     -- naming the memo
@@ -383,6 +514,8 @@ local function build()
         if ns.Painter then ns.Painter.MarkAll("all") end
     end)
     f:SetScript("OnHide", function()
+        E.pendingMouse, E.mousePress = nil, nil
+        if E.copyPanel then E.copyPanel:Hide() end
         edit:ClearFocus()
         title:ClearFocus()
         setStatus(nil)
@@ -403,11 +536,14 @@ E.Build = build
 function E.UpdateTexts()
     if not E.frame then return end
     E.UpdateTitle()
+    E.placeholder:SetText(ns:L("memoPlaceholder"))
     E.hint:SetText(ns:L("memoHint"))
     ns.UIKit:FitFontString(E.hint, W - 28, 2)
     E.deleteBtn.label:SetText(ns:L("memoDelete"))
+    E.copyBtn.label:SetText(ns:L("memoCopy"))
+    E.copyBtn:SetEnabled(copyText():find("%S") ~= nil)
     E.closeBtn.label:SetText(ns:L("memoClose"))
-    E.ShowView()
+    E.FitHeight()
 end
 
 -- the title box shows the memo's name (left alone while it is typed in) and is as wide as the name
@@ -443,123 +579,190 @@ function E.PlaceCaret(x, y, h)
     if E.StartBlink then E.StartBlink() end
 end
 
--- the text box's rows, measured with an unseen copy of its font: one row's height and the step between rows
-local function rowMetrics()
-    local m = E.rowMeasure
-    if not m then return nil end
-    m:SetWidth(Kit.Num(E.edit:GetWidth()) or (W - 40))
-    m:SetText("i")
-    local one = Kit.Num(m:GetStringHeight()) or 0
-    m:SetText("i\ni")
-    local two = Kit.Num(m:GetStringHeight()) or 0
-    if one <= 0 or two - one < 4 then return nil end
-    return one, two - one
+-- The game can report the same FontString height for both samples. Use the actual
+-- font size in that case, and keep explicit newlines independent of the measurement.
+local function lineHeight()
+    local measure = E.rowMeasure
+    local _, size = E.edit:GetFont()
+    size = Kit.Num(size) or 14
+    measure:SetText("i")
+    local one = Kit.Num(measure:GetStringHeight()) or 0
+    measure:SetText("i\ni")
+    local two = Kit.Num(measure:GetStringHeight()) or 0
+    local step = two - one
+    if one > 0 and step >= 4 then return step, size end
+    return math.max(10, size + 2), size
 end
 
--- the row (0 = the first) of the place after `pos` bytes; the word the place is in is measured whole, since a
--- word that does not fit on a row goes to the next row whole
-local function rowAt(text, pos, one, step)
-    local s = text:sub(1, pos) .. (text:sub(pos + 1):match("^[^%s]*") or "")
-    if s == "" or s:sub(-1) == "\n" then s = s .. "i" end
-    local m = E.rowMeasure
-    m:SetText(s)
-    local h = Kit.Num(m:GetStringHeight()) or one
-    return math.max(0, math.floor((h - one) / step + 0.5))
+-- Cursor stops are byte offsets after an entire UTF-8 character or item link.
+local function charEnd(text, p)
+    local byte = text:byte(p)
+    if byte == 124 then
+        local _, last = text:find("^|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r", p)
+        if not last then _, last = text:find("^|H.-|h.-|h", p) end
+        if last then return last end
+        if text:byte(p + 1) == 124 then return p + 1 end
+    end
+    local length = (byte >= 0xF0 and 4) or (byte >= 0xE0 and 3) or (byte >= 0xC0 and 2) or 1
+    return math.min(#text, p + length - 1)
+end
+
+local function layout(text)
+    local edit = E.edit
+    local width = Kit.Num(edit:GetWidth()) or (W - 40)
+    local font, size, flags = edit:GetFont()
+    local cached = E.layout
+    if cached and cached.text == text and cached.width == width and cached.font == font
+        and cached.size == size and cached.flags == flags then return cached end
+    local step, fontSize = lineHeight()
+    local rows, widths, row = {}, {}, nil
+    local function startRow(at)
+        row = {first = at, {at = at, x = 0}}
+        rows[#rows + 1] = row
+    end
+    local function glyphWidth(glyph)
+        local known = widths[glyph]
+        if known ~= nil then return known end
+        local measure = E.widthMeasure
+        measure:SetText(glyph)
+        local width = measure.GetUnboundedStringWidth and measure:GetUnboundedStringWidth() or measure:GetStringWidth()
+        width = Kit.Num(width) or 0
+        if width <= 0 then
+            local plain = M.Plain(glyph)
+            for index = 1, #plain do
+                local byte = plain:byte(index)
+                if byte < 0x80 then
+                    width = width + (byte == 9 and fontSize * 2 or fontSize * .55)
+                elseif byte >= 0xC0 then
+                    width = width + fontSize
+                end
+            end
+        end
+        widths[glyph] = width
+        return width
+    end
+    local function addStop(at, distance)
+        row[#row + 1] = {at = at, x = math.min(width, row[#row].x + distance)}
+    end
+
+    startRow(0)
+    local p = 1
+    while p <= #text do
+        local byte = text:byte(p)
+        if byte == 10 or byte == 13 then
+            if byte == 13 and text:byte(p + 1) == 10 then p = p + 1 end
+            startRow(p)
+            p = p + 1
+        elseif byte == 32 or byte == 9 then
+            addStop(p, glyphWidth(text:sub(p, p)))
+            p = p + 1
+        else
+            local from, word, distance = p, {}, 0
+            repeat
+                local stop = charEnd(text, p)
+                local glyph = glyphWidth(text:sub(p, stop))
+                word[#word + 1] = {at = stop, w = glyph}
+                distance = distance + glyph
+                p = stop + 1
+                byte = text:byte(p)
+            until not byte or byte == 32 or byte == 9 or byte == 10 or byte == 13
+            if row[#row].x > 0 and distance <= width and row[#row].x + distance > width then
+                startRow(from - 1)
+            end
+            for _, glyph in ipairs(word) do
+                local previous = row[#row]
+                if previous.x > 0 and previous.x + glyph.w > width then startRow(previous.at) end
+                addStop(glyph.at, glyph.w)
+            end
+        end
+    end
+    cached = {text = text, width = width, font = font, size = size, flags = flags, rows = rows, step = step}
+    E.layout = cached
+    return cached
+end
+
+local function caretAt(data, position)
+    for index = #data.rows, 1, -1 do
+        local row = data.rows[index]
+        if position >= row.first then
+            for stop = #row, 1, -1 do
+                if row[stop].at <= position then return index, row[stop].x end
+            end
+        end
+    end
+    return 1, 0
+end
+
+local function positionAt(data, line, x)
+    local row, below = data.rows[line], data.rows[line + 1]
+    if not row then return nil end
+    local last = #row
+    -- A soft-wrap boundary is also the start of the next row.
+    if below and last > 1 and row[last].at == below.first then last = last - 1 end
+    for index = 1, last - 1 do
+        if x <= (row[index].x + row[index + 1].x) * .5 then return row[index].at end
+    end
+    return row[last].at
 end
 
 function E.RowOf(text, pos)
-    local one, step = rowMetrics()
-    if not one then return nil end
-    return rowAt(text, math.max(0, math.min(pos, #text)), one, step), step
+    local data = layout(text)
+    return caretAt(data, pos) - 1, data.step
 end
 
--- the last byte of the character (a link is one) that starts at byte p
-local function charEnd(text, p)
-    local b = text:byte(p)
-    if not b then return p end
-    if b == 124 then
-        local _, e = text:find("^|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r", p)
-        if not e then _, e = text:find("^|H.-|h.-|h", p) end
-        if e then return e end
-        if text:byte(p + 1) == 124 then return p + 1 end
-        return p
-    end
-    local n = (b >= 0xF0 and 4) or (b >= 0xE0 and 3) or (b >= 0xC0 and 2) or 1
-    return math.min(#text, p + n - 1)
-end
-
-local function widthOf(s)
-    local m = E.widthMeasure
-    m:SetText(s)
-    local w = m.GetUnboundedStringWidth and m:GetUnboundedStringWidth() or m:GetStringWidth()
-    return Kit.Num(w) or 0
-end
-
--- the place on the row above (dir -1) or below (1) of the place after `pos` bytes, nearest to x pixels from the
--- left; nil when there is no such row
 function E.RowMove(text, pos, dir, x)
-    local one, step = rowMetrics()
-    if not one then return nil end
-    local n = #text
-    pos = math.max(0, math.min(pos, n))
-    local rows = rowAt(text, n, one, step)
-    local target = rowAt(text, pos, one, step) + dir
-    if target < 0 or target > rows then return nil end
-    -- the first place on a row (the rows only grow with the place)
-    local function first(row)
-        if row > rows then return nil end
-        local lo, hi = 0, n
-        while lo < hi do
-            local mid = math.floor((lo + hi) / 2)
-            if rowAt(text, mid, one, step) >= row then hi = mid else lo = mid + 1 end
-        end
-        while lo < n do
-            local b = text:byte(lo + 1)
-            if b < 0x80 or b >= 0xC0 then break end
-            lo = lo + 1
-        end
-        return lo
-    end
-    local s = first(target)
-    if not s then return nil end
-    local nextRow = first(target + 1)
-    local last = nextRow and (nextRow - 1) or n
-    x = math.max(0, Kit.Num(x) or 0)
-    local best, gap = s, x
-    local p = s + 1
-    while p <= last do
-        local q = charEnd(text, p)
-        if q > last then break end
-        local w = widthOf(text:sub(s + 1, q))
-        local d = math.abs(w - x)
-        if d < gap then best, gap = q, d end
-        if w >= x then break end
-        p = q + 1
-    end
-    return best
+    local data = layout(text)
+    local index, currentX = caretAt(data, pos)
+    return positionAt(data, index + dir, Kit.Num(x) or currentX)
 end
+
+function E.MousePoint()
+    local scroll = E.scroll
+    local left, top = Kit.Num(scroll:GetLeft()), Kit.Num(scroll:GetTop())
+    local scale = Kit.Num(scroll:GetEffectiveScale())
+    local rawX, rawY = GetCursorPosition()
+    local x, y = Kit.Num(rawX), Kit.Num(rawY)
+    if not (x and y and left and top and scale and scale > 0) then return nil end
+    local text = E.edit:GetText() or ""
+    local data = layout(text)
+    local localX = x / scale - left
+    local down = top - y / scale + (Kit.Num(scroll:GetVerticalScroll()) or 0)
+    local index = math.floor(math.max(0, down) / data.step) + 1
+    return {x = x, y = y, at = positionAt(data, index, localX) or #text}
+end
+
+function E.DrawCursor(x, top, height)
+    E.PlaceCaret(x, -top, height)
+    local scroll = E.scroll
+    local current, visible = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
+    if top < current then
+        scroll:SetVerticalScroll(top)
+    elseif top + height > current + visible then
+        scroll:SetVerticalScroll(top + height - visible)
+    end
+end
+
+function E.MoveCaret(position, preferredX)
+    local edit = E.edit
+    if not edit:HasFocus() then edit:SetFocus() end
+    E.rowMovedTo = position
+    edit:SetCursorPosition(position)
+    local data = layout(edit:GetText() or "")
+    local index, x = caretAt(data, position)
+    E.goalX = preferredX or x
+    E.DrawCursor(x, (index - 1) * data.step, data.step)
+end
+
 
 function E.FitHeight()
-    local edit = E.edit
-    local text = E.viewText
-    local h = math.max((E.scroll:GetHeight() or 0), ((text and text:GetStringHeight()) or 0) + 20, 40)
+    local edit, measure = E.edit, E.rowMeasure
+    local text = edit:GetText() or ""
+    local data = layout(text)
+    measure:SetText(text)
+    local h = math.max(E.scroll:GetHeight() or 0, (Kit.Num(measure:GetStringHeight()) or 0) + 20,
+        #data.rows * data.step + 20, 40)
     edit:SetHeight(h)
-end
-
--- the memo with live links, while the edit box is not typed in
-function E.ShowView()
-    if not E.frame or not E.memoId then return end
-    local memo = M.Get(E.memoId)
-    local text = memo and memo.text or ""
-    if text:find("%S") then
-        E.viewText:SetText(text)
-        E.viewText:SetTextColor(0.929, 0.957, 0.969)
-    else
-        E.viewText:SetText(ns:L("memoPlaceholder"))
-        E.viewText:SetTextColor(0.655, 0.725, 0.773)
-    end
-    E.FitHeight()
-    if E.edit:HasFocus() then E.view:Hide() else E.view:Show() end
+    E.placeholder:SetShown(text == "" and not edit:HasFocus())
 end
 
 function E.FocusEdit()
@@ -585,12 +788,14 @@ function E.Open(id, focus)
     local memo = M.Get(id)
     if not memo then return false end
     build()
+    if E.copyPanel then E.copyPanel:Hide() end
     -- (a title being typed is kept for the memo it belongs to, before the window turns to this one)
     if E.titleEdit:HasFocus() then E.titleEdit:ClearFocus() end
     E.memoId = id
     E.cursor = nil
     E.caretPlaced = false
-    E.lastCursor, E.goalX, E.arrowPress, E.rowMovedTo = nil, nil, nil, nil
+    E.lastCursor, E.previousCursor, E.cursorMovedAt, E.goalX = nil, nil, nil, nil
+    E.arrowPress, E.mousePress, E.pendingMouse, E.rowMovedTo = nil, nil, nil, nil
     E.loading = true
     E.edit:SetText(memo.text or "")
     E.loading = false

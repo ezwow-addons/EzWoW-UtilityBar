@@ -190,7 +190,7 @@ local function waived(e)
 end
 
 -- -> empty (count 0, plain), the plain number shown (or nil), byReagents, kept ("data" while a count is kept)
-local function paintCount(b, e, st, db)
+local function paintCount(b, e, st, db, usable)
     if e.type == "item" and not e.inventorySlot then
         local n, byReagents, secret = F.ItemUses(e, st)
         if n == nil and secret then
@@ -217,18 +217,22 @@ local function paintCount(b, e, st, db)
         return n == 0, n, byReagents
     elseif e.type == "spell" then
         local n, byReagents, secret = F.SpellUses(e)
-        if n and byReagents then
+        -- With Reagent Economy, the game can allow a cast while its reagent count still reads zero.
+        if n and byReagents and (n ~= 0 or usable ~= true) then
             st.plainN = n
             showCount(b, st, F.CountText(e, n, true), false)
             return n == 0, n, true
         end
         if secret and (byReagents or st.plainN ~= nil) then
             local disp = F.SpellDisplayCount(e.id)
-            if Kit.IsSecret(disp) or disp ~= nil then
-                b.count:SetText(disp)
-                st.countText = nil
+            local text = Kit.Str(disp)
+            if text ~= "" and (text ~= "0" or usable ~= true) then
+                if Kit.IsSecret(disp) or disp ~= nil then
+                    b.count:SetText(disp)
+                    st.countText = nil
+                end
+                return usable ~= true and st.plainN == 0, st.plainN, true
             end
-            return st.plainN == 0, st.plainN, true
         end
         st.plainN = nil
         showCount(b, st, "", false)
@@ -273,7 +277,8 @@ function P.PaintButton(b, t)
         st.icon = icon
     end
 
-    local empty, shownN, byReagents = paintCount(b, e, st, db)
+    local usable, noResource = F.IsEntryUsable(e)
+    local empty, shownN, byReagents = paintCount(b, e, st, db, usable)
     if not st.borderLow and st.borderQ ~= (quality or 0) then
         b.border:SetVertexColor(P.BorderColor(quality))
         st.borderQ = quality or 0
@@ -281,7 +286,6 @@ function P.PaintButton(b, t)
 
     local onCD, _, gcdOnly = paintCooldown(b, e, st, dataReady, t)
 
-    local usable, noResource = F.IsEntryUsable(e)
     local shown, held = F.ShownUsable(e, st, usable, noResource, ctx.casting, t, dataReady)
     local active = F.IsActiveForm(e, ctx.formIDs, ctx.formNames)
     local dim = (shown == false and not (onCD and not gcdOnly) and not active) or empty

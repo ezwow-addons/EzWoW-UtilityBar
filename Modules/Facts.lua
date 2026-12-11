@@ -113,19 +113,13 @@ end
 -- A spell that takes reagents: the casts they allow, as on the game's action bar (Rebirth + seeds).
 -- -> casts (nil: unknown now), takesReagents (true / false / nil: no answer), secret (the game gave
 --    the number only as a secret value: in combat)
-local consumesCache = {}
 function F.SpellReagentCasts(spellID)
     spellID = Kit.Num(spellID)
     if not spellID then return nil, nil, false end
-    local consumes = consumesCache[spellID]
-    if not consumes then
-        local ok, v = call(api("C_Spell", "IsConsumableSpell", "IsConsumableSpell"), spellID)
-        if ok then v = Kit.Bool(v) else v = nil end
-        if v ~= nil then
-            consumes = v
-            if v then consumesCache[spellID] = true end
-        end
-    end
+    -- Reagent Economy can change whether the spell consumes anything mid-session.
+    local ok, v = call(api("C_Spell", "IsConsumableSpell", "IsConsumableSpell"), spellID)
+    local consumes
+    if ok then consumes = Kit.Bool(v) end
     local casts, secret = nil, false
     local okC, c = call(api("C_Spell", "GetSpellCastCount", "GetSpellCount"), spellID)
     if okC then
