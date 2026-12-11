@@ -1,13 +1,11 @@
-# v2.0.35
+# v2.0.36
 
 ### 한국어
 
-- 재료가 없어도 사용할 수 있는 주문의 개수와 밝기를 올바르게 표시합니다.
-- 메모의 텍스트 선택, 복사와 커서 이동을 개선했습니다.
-- 공유 기록을 EzWoW 채널에서 주고받고, 대량 기록을 여러 프레임에 나눠 처리합니다.
+- 전투 중 일시적인 자원 상태 응답으로 주문 아이콘이 깜빡이는 현상을 줄였습니다.
+- 아이템 정보를 다시 불러오는 동안 재사용 대기시간 표시를 유지합니다. 재사용 대기시간을 갱신해도 사용할 수 없는 아이템이 잠깐 밝아지지 않습니다.
 
 ### English
 
-- Corrected the count and icon brightness for spells that can be cast without reagents.
-- Improved text selection, copying, and cursor movement in notes.
-- Shared records now use the EzWoW channel, and large record batches are processed over multiple frames.
+- Reduced spell icon flicker when the game briefly reports a different resource state in combat.
+- Preserves the cooldown display while item data refreshes. A cooldown update no longer briefly brightens an unusable item.
