@@ -282,25 +282,25 @@ end
 
 -- An item whose data the client forgot answers "no cooldown": the cooldown drawn last stays until it runs
 -- out, at most DATA_HOLD seconds after the data went away (a finished cooldown is never drawn: UB-25).
-function F.KeptCooldown(st, start, duration, dataReady, now)
+function F.KeptCooldown(st, start, duration, dataReady, now, gcd)
     now = Kit.Num(now) or 0
     if dataReady ~= false then
         st.cdAwaySince = nil
         st.cdKept = nil
-        return start, duration
+        return start, duration, gcd
     end
     if start > 0 and duration > 0 then
         st.cdKept = nil
-        return start, duration
+        return start, duration, gcd
     end
     st.cdAwaySince = st.cdAwaySince or now
     local s, d = st.lastStart, st.lastDuration
     if type(s) == "number" and type(d) == "number" and s + d > now and now - st.cdAwaySince < F.DATA_HOLD then
         st.cdKept = true
-        return s, d
+        return s, d, st.lastGCD
     end
     st.cdKept = nil
-    return start, duration
+    return start, duration, gcd
 end
 
 -----------------------------------------------------------------------------
@@ -340,6 +340,16 @@ function F.CastEndsAt() return castSeenAt + F.CAST_TAIL end
 --    ("cast", "settle", "data"; nil when the answer is used as it is)
 function F.ShownUsable(entry, st, usable, noResource, casting, now, dataReady)
     now = Kit.Num(now) or 0
+    -- A single resource answer during a spell refresh can disagree with the answers
+    -- on either side of it. Keep the last settled look while that answer is transient.
+    if entry.type == "spell" and usable ~= nil then
+        local resourceChange = noResource or (usable and st.resourceShort)
+        if resourceChange and st.usableSeen ~= nil and usable ~= st.usableSeen then
+            st.resourceSince = st.resourceSince or now
+            if now - st.resourceSince < F.SETTLE then return st.usableSeen, "resource" end
+        end
+        st.resourceSince, st.resourceShort = nil, noResource or nil
+    end
     if dataReady == false then
         st.awaySince = st.awaySince or now
         if st.usableSeen ~= nil and now - st.awaySince < F.DATA_HOLD then
@@ -380,6 +390,7 @@ end
 
 -- when a hold made now ends (the painter looks again then), or nil
 function F.HoldEndsAt(st, held, now)
+    if held == "resource" and st.resourceSince then return st.resourceSince + F.SETTLE end
     if held == "settle" and st.unusableSince then return st.unusableSince + F.SETTLE end
     if held == "cast" then return F.CastEndsAt() end
     if held == "data" and st.awaySince then return st.awaySince + F.DATA_HOLD end

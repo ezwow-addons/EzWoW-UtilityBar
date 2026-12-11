@@ -141,12 +141,12 @@ local function paintCooldown(b, e, st, dataReady, t)
             st.secretDrawn = true
         end
         cd:Show()
-        st.lastStart, st.lastDuration = nil, nil
+        st.lastStart, st.lastDuration, st.lastGCD = nil, nil, nil
         -- (flag unknown in combat: keep the grey)
         return active == true, true, gcd ~= false
     end
     st.secretDrawn = nil
-    start, duration = F.KeptCooldown(st, start, duration, dataReady, t)
+    start, duration, gcd = F.KeptCooldown(st, start, duration, dataReady, t, gcd)
     local onCD = start > 0 and duration > 0 and (start + duration) > (t + 0.05)
     if onCD then
         if st.lastStart ~= start or st.lastDuration ~= duration or not st.cdShown then
@@ -160,13 +160,13 @@ local function paintCooldown(b, e, st, dataReady, t)
             st.lastStart, st.lastDuration = start, duration
         end
         cd:Show()
-        st.cdShown = true
+        st.cdShown, st.lastGCD = true, gcd
     else
         if st.cdShown or st.lastStart then
             if cd.Clear then pcall(cd.Clear, cd) end
             cd:Hide()
         end
-        st.lastStart, st.lastDuration, st.cdShown = nil, nil, nil
+        st.lastStart, st.lastDuration, st.lastGCD, st.cdShown = nil, nil, nil, nil
     end
     return onCD, false, onCD and gcd == true
 end
@@ -288,13 +288,19 @@ function P.PaintButton(b, t)
 
     local shown, held = F.ShownUsable(e, st, usable, noResource, ctx.casting, t, dataReady)
     local active = F.IsActiveForm(e, ctx.formIDs, ctx.formNames)
-    local dim = (shown == false and not (onCD and not gcdOnly) and not active) or empty
-    if st.dim ~= dim or st.noResource ~= noResource then
-        b.shade:SetAlpha(noResource and 0.75 or 0.52)
+    -- An item reported unusable stays gray independently of the cooldown that
+    -- happens to be readable. Its cooldown swipe is rendered separately.
+    local shortage = noResource
+    if e.type == "spell" then shortage = st.resourceShort == true end
+    local spellCooldown = e.type == "spell" and onCD and not gcdOnly and not shortage
+    local dim = (shown == false and not spellCooldown and not active) or empty
+    if st.dim ~= dim or st.dimResource ~= shortage then
+        b.shade:SetAlpha(shortage and 0.75 or 0.52)
         b.shade:SetShown(dim)
         b.icon:SetDesaturated(dim)
-        st.dim, st.noResource = dim, noResource
+        st.dim, st.dimResource = dim, shortage
     end
+    st.noResource = noResource
     if st.active ~= active then
         for _, edge in ipairs(b.activeEdges) do edge:SetShown(active) end
         st.active = active
