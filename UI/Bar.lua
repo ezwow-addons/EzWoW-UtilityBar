@@ -275,7 +275,7 @@ function B.ShowEntryTooltip(b, waited)
     local equippedItem = entry.type == "item" and entry.inventorySlot
     local tipAddon = _G.EzWoW_Tooltip
     if type(tipAddon) == "table" and type(tipAddon.ShowNextWithoutDelay) == "function" then
-        pcall(tipAddon.ShowNextWithoutDelay, b)
+        pcall(tipAddon.ShowNextWithoutDelay, b, entry.type == "item")
     end
     if type(tipAddon) == "table" and type(tipAddon.BeginUtilityBarItemHover) == "function" then
         pcall(tipAddon.BeginUtilityBarItemHover, equippedItem and b or nil)
@@ -784,6 +784,9 @@ on("SPELL_UPDATE_COOLDOWN", function() P.CooldownEvent() end)
 on("ACTIONBAR_UPDATE_COOLDOWN", function() P.CooldownEvent() end)
 on("BAG_UPDATE_COOLDOWN", function() P.CooldownEvent() end)
 on("SPELL_UPDATE_USABLE", usable)
+on("ACTIONBAR_UPDATE_USABLE", usable)
+on("PLAYER_STOPPED_MOVING", usable)
+on("PLAYER_CONTROL_GAINED", usable)
 on("TRAIT_CONFIG_UPDATED", usable)
 -- (the game's own action bars take usable changes from this one; not every client has it)
 on("ACTION_USABLE_CHANGED", usable)

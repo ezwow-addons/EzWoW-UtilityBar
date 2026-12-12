@@ -38,6 +38,7 @@ local function flatButton(parent, w, h, text)
     ns.UIKit:ApplyBackdrop(b)
     b:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
     b:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Button(b) end
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
@@ -70,6 +71,7 @@ local function buildCopyPanel(parent)
     ns.UIKit:ApplyBackdrop(panel)
     panel:SetBackdropColor(0.071, 0.094, 0.122, 1)
     panel:SetBackdropBorderColor(0.788, 0.643, 0.937, 1)
+    if ns.Skin then ns.Skin.Window(panel) end
     panel:Hide()
 
     local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -159,6 +161,7 @@ local function build()
     ns.UIKit:ApplyBackdrop(f, 1, 1)
     f:SetBackdropColor(0.071, 0.094, 0.122, 0.97)
     f:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Window(f) end
     f:Hide()
     E.frame = f
     if UISpecialFrames then table.insert(UISpecialFrames, "EzWoWUtilityBarMemoEditor") end
@@ -179,6 +182,7 @@ local function build()
     accent:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 0, 0)
     accent:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", 0, 0)
     accent:SetHeight(2)
+    if ns.Skin then ns.Skin.Header(top, accent) end
     local icon = top:CreateTexture(nil, "ARTWORK")
     icon:SetSize(24, 24)
     icon:SetPoint("LEFT", 12, 0)
@@ -209,6 +213,7 @@ local function build()
     ns.UIKit:ApplyBackdrop(close)
     close:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
     close:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Button(close, "red") end
     local cx = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     cx:SetPoint("CENTER")
     cx:SetText("X")
@@ -223,6 +228,7 @@ local function build()
     ns.UIKit:ApplyBackdrop(box)
     box:SetBackdropColor(0.047, 0.067, 0.086, 0.96)
     box:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Input(box) end
     E.box = box
     local scroll = CreateFrame("ScrollFrame", nil, box)
     scroll:SetPoint("TOPLEFT", 8, -6)

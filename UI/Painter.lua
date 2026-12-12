@@ -298,6 +298,15 @@ function P.PaintButton(b, t)
         b.shade:SetAlpha(shortage and 0.75 or 0.52)
         b.shade:SetShown(dim)
         b.icon:SetDesaturated(dim)
+        -- A restriction can end without a second usability event.
+        -- Recheck once on the transition, never poll an idle button.
+        if dim and not st.dim and e.type == "spell" and C_Timer and C_Timer.After then
+            C_Timer.After(1, function()
+                if b.entry == e and st.dim and b:IsShown() and F.IsEntryUsable(e) == true then
+                    P.Mark(b)
+                end
+            end)
+        end
         st.dim, st.dimResource = dim, shortage
     end
     st.noResource = noResource

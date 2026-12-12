@@ -28,6 +28,7 @@
 ## SavedVariables: EzWoW_UtilityBarDB, EzWoW_SharedData, EzWoW_ShareStore_UtilityBar
 
 Libs\EzWoWGamePad\GamePad.lua
+Libs\EzWoWSkin\Skin.lua
 Libs\EzWoWShare\Share.lua
 Libs\EzWoWKit\Kit.lua
 Core\Init.lua

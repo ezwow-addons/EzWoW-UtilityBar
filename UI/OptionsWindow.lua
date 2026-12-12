@@ -28,6 +28,7 @@ function SettingsDialog.ShowDonatePopup()
         ns.UIKit:ApplyBackdrop(copyBox)
         copyBox:SetBackdropColor(0.071, 0.094, 0.122, 0.98)
         copyBox:SetBackdropBorderColor(0.788, 0.643, 0.937, 1)
+        if ns.Skin then ns.Skin.Window(copyBox) end
 
         local label = copyBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         label:SetPoint("TOP", 0, -14)
@@ -42,6 +43,7 @@ function SettingsDialog.ShowDonatePopup()
         ns.UIKit:ApplyBackdrop(edit)
         edit:SetBackdropColor(0.047, 0.067, 0.086, 0.96)
         edit:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+        if ns.Skin then ns.Skin.Input(edit) end
         edit:SetFontObject(ChatFontNormal)
         edit:SetTextColor(0.929, 0.957, 0.969)
         edit:SetTextInsets(8, 8, 0, 0)
@@ -65,6 +67,7 @@ function SettingsDialog.ShowDonatePopup()
         ns.UIKit:ApplyBackdrop(closeBtn)
         closeBtn:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
         closeBtn:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+        if ns.Skin then ns.Skin.Button(closeBtn, "red") end
         local cTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         cTxt:SetPoint("CENTER")
         cTxt:SetText("X")
@@ -113,6 +116,7 @@ function ns:ToggleOptions()
     ns.UIKit:ApplyBackdrop(configFrame, 1, 1)
     configFrame:SetBackdropColor(0.071, 0.094, 0.122, 0.97)
     configFrame:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Window(configFrame) end
     self.ConfigFrame = configFrame
 
     -- Top Header Bar (58px)
@@ -134,6 +138,7 @@ function ns:ToggleOptions()
     accent:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 0, 0)
     accent:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", 0, 0)
     accent:SetHeight(2)
+    if ns.Skin then ns.Skin.Header(top, accent) end
 
     local titleIcon = top:CreateTexture(nil, "ARTWORK")
     titleIcon:SetSize(28, 28)
@@ -159,6 +164,7 @@ function ns:ToggleOptions()
     ns.UIKit:ApplyBackdrop(close)
     close:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
     close:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Button(close, "red") end
     local closeTxt = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     closeTxt:SetPoint("CENTER")
     closeTxt:SetText("X")
@@ -183,6 +189,7 @@ function ns:ToggleOptions()
         line:SetPoint("TOPLEFT", configFrame, "TOPLEFT", 20, yOffset - 20)
         line:SetPoint("TOPRIGHT", configFrame, "TOPRIGHT", -20, yOffset - 20)
         line:SetHeight(1)
+        if ns.Skin then ns.Skin.Section(t) end
         return t
     end
 
@@ -197,6 +204,7 @@ function ns:ToggleOptions()
         local x = 20 + col * 195
         local y = -90 - row * 25
         local c = CreateFrame("CheckButton", nil, configFrame, "UICheckButtonTemplate")
+        if ns.Skin then ns.Skin.Check(c) end
         c:SetSize(24, 24)
         c:SetPoint("TOPLEFT", x, y)
         c:SetChecked(db.categories[self.order[i]])
@@ -221,6 +229,7 @@ function ns:ToggleOptions()
     local layoutHeading = CreateSectionHeader(ns:L("layout"), -295)
     local function CreateOptionCheck(dbKey, yOffset)
         local c = CreateFrame("CheckButton", nil, configFrame, "UICheckButtonTemplate")
+        if ns.Skin then ns.Skin.Check(c) end
         c:SetSize(25, 25)
         c:SetPoint("TOPLEFT", 20, yOffset)
         c:SetChecked(db[dbKey])
@@ -255,6 +264,7 @@ function ns:ToggleOptions()
     ns.UIKit:ApplyBackdrop(langBtn)
     langBtn:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
     langBtn:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Button(langBtn) end
     local langText = langBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     langText:SetPoint("CENTER")
     langText:SetWidth(177)
@@ -268,6 +278,7 @@ function ns:ToggleOptions()
     ns.UIKit:ApplyBackdrop(rankBtn)
     rankBtn:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
     rankBtn:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+    if ns.Skin then ns.Skin.Button(rankBtn) end
     local rankText = rankBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     rankText:SetPoint("CENTER")
     rankText:SetWidth(177)
@@ -283,6 +294,7 @@ function ns:ToggleOptions()
         ns.UIKit:ApplyBackdrop(b)
         b:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
         b:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+        if ns.Skin then ns.Skin.Button(b) end
         local label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         label:SetPoint("CENTER")
         label:SetWidth(173)
@@ -315,6 +327,7 @@ function ns:ToggleOptions()
             ns.UIKit:ApplyBackdrop(btn)
             btn:SetBackdropColor(0.114, 0.157, 0.192, 0.96)
             btn:SetBackdropBorderColor(0.204, 0.298, 0.357, 1)
+            if ns.Skin then ns.Skin.Button(btn) end
             local txt = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
             txt:SetPoint("CENTER", 0, 0)
             txt:SetText(symbol)
@@ -353,6 +366,7 @@ function ns:ToggleOptions()
     end, 30, 100, 10)
 
     local fadeCheck = CreateFrame("CheckButton", nil, configFrame, "UICheckButtonTemplate")
+    if ns.Skin then ns.Skin.Check(fadeCheck) end
     fadeCheck:SetSize(26, 26)
     fadeCheck:SetPoint("TOPLEFT", 210, -528)
     fadeCheck:SetChecked(db.fade)
@@ -412,6 +426,7 @@ function ns:ToggleOptions()
     ns.UIKit:ApplyBackdrop(donateBtn)
     donateBtn:SetBackdropColor(0.18, 0.14, 0.24, 0.96)
     donateBtn:SetBackdropBorderColor(0.788, 0.643, 0.937, 0.95)
+    if ns.Skin then ns.Skin.Button(donateBtn, "green") end
     local donateText = donateBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     donateText:SetPoint("CENTER")
     donateText:SetWidth(365)
@@ -551,6 +566,7 @@ function ns:RegisterBlizzardOptions()
     ns.UIKit:ApplyBackdrop(open)
     open:SetBackdropColor(0.18, 0.14, 0.24, 0.96)
     open:SetBackdropBorderColor(0.788, 0.643, 0.937, 1)
+    if ns.Skin then ns.Skin.Button(open, "green") end
     open.label = open:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     open.label:SetPoint("CENTER")
     open.label:SetTextColor(0.788, 0.643, 0.937)
